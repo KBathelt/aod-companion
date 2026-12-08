@@ -188,6 +188,10 @@
   .hist-team { font-size: 12px; color: #555; }
   #h2h-picker { font-size: 15px; padding: 6px; margin: 4px 0 12px; max-width: 100%; }
 </style>
+<!-- Firebase (shared trades): the compat SDK loads from Google's CDN
+     so this plain HTML file needs no install and no build step. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="header">
@@ -301,7 +305,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 8 — Roster: new comparison bars</p>
+<p class="version">Version Dec 8 — Trades: shared on Firebase</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -1214,17 +1218,76 @@ function renderDraftCapital(teamId) {
 }
 
 // ---- Trade Central ----
-// Trades are kept in localStorage (key 'aod-trades') so they survive
-// a refresh. Each trade records the two teams and what each gave:
-// players (by ESPN player id, with the name and the lineup slot the
-// player had, so removing the trade puts them back where they were)
-// and picks (by round and the team the pick originally belonged to).
-// On load, the stored trades are applied to the draft capital and to
-// the rosters, so Team Breakdown shows the traded state. The rosters
-// themselves still come from ESPN; a trade only moves the player
-// between the two teams' rosters on this page.
+// Trades are kept in a shared Firestore collection ('trades') so
+// every manager sees the same trades, and in localStorage (key
+// 'aod-trades') as a backup so the page still works when Firebase
+// cannot be reached. Each trade records the two teams and what each
+// gave: players (by ESPN player id, with the name and the lineup
+// slot the player had, so removing the trade puts them back where
+// they were) and picks (by round and the team the pick originally
+// belonged to). On load, the stored trades are applied to the draft
+// capital and to the rosters, so Team Breakdown shows the traded
+// state. The rosters themselves still come from ESPN; a trade only
+// moves the player between the two teams' rosters on this page.
 var TRADES = [];
 var TRADE_KEY = 'aod-trades';
+
+// ---- Shared trades (Firebase) ----
+// Trades live in a shared Firestore database so every manager sees
+// the same trades, instead of each browser keeping its own copy in
+// localStorage. The config below is the public web config for the
+// project — it is meant to be visible in this file, and the real
+// security is the Firestore rules, not this key. If Firebase cannot
+// load (no internet, or the CDN is blocked), the page falls back to
+// localStorage alone and still works.
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAtgA3Y9T1VRqa59USW7swKQYnCV98Jb_E",
+  authDomain: "aod-companion-238a7.firebaseapp.com",
+  projectId: "aod-companion-238a7",
+  storageBucket: "aod-companion-238a7.firebasestorage.app",
+  messagingSenderId: "887652788982",
+  appId: "1:887652788982:web:f8594719033d4f75c1dad7"
+};
+var FIRESTORE = null;
+try {
+  if (typeof firebase !== 'undefined' && firebase.apps && !firebase.apps.length) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+  }
+  if (typeof firebase !== 'undefined' && firebase.firestore) {
+    FIRESTORE = firebase.firestore();
+  }
+} catch (e) { FIRESTORE = null; }
+function firebaseReady() { return !!FIRESTORE; }
+
+// After the page loads its trades from localStorage, this swaps in
+// the shared trades from Firestore. If Firestore has trades, the
+// local ones are undone and the shared ones are applied instead, so
+// everyone sees the same rosters and draft capital. If Firestore is
+// empty but this browser has trades, those are uploaded once, so
+// they become shared. If Firebase is unreachable, the local trades
+// stay as they are.
+function syncTradesFromFirebase() {
+  if (!firebaseReady()) return;
+  FIRESTORE.collection('trades').orderBy('id').get().then(function (snap) {
+    var cloud = [];
+    snap.forEach(function (doc) { cloud.push(doc.data()); });
+    if (cloud.length) {
+      TRADES.slice().forEach(function (t) { applyTrade(t, true); });
+      TRADES = cloud;
+      TRADES.forEach(function (t) { applyTrade(t, false); });
+      saveTrades();
+      renderTradePanel('a');
+      renderTradePanel('b');
+      renderCompletedTrades();
+      renderDraftGrid();
+      renderBreakdown();
+    } else if (TRADES.length) {
+      TRADES.forEach(function (t) {
+        FIRESTORE.collection('trades').doc(t.id).set(t).catch(function () {});
+      });
+    }
+  }).catch(function () {});
+}
 
 function loadTrades() {
   TRADES = [];
@@ -1548,6 +1611,9 @@ function processTrade() {
   applyTrade(trade, false);
   TRADES.push(trade);
   saveTrades();
+  if (firebaseReady()) {
+    FIRESTORE.collection('trades').doc(trade.id).set(trade).catch(function () {});
+  }
   renderTradePanel('a');
   renderTradePanel('b');
   renderCompletedTrades();
@@ -1617,6 +1683,9 @@ function removeTrade(tradeId) {
   applyTrade(trade, true);
   TRADES.splice(idx, 1);
   saveTrades();
+  if (firebaseReady()) {
+    FIRESTORE.collection('trades').doc(tradeId).delete().catch(function () {});
+  }
   renderTradePanel('a');
   renderTradePanel('b');
   renderCompletedTrades();
@@ -3377,8 +3446,10 @@ fetch(LEAGUE_URL)
     var teams = data.teams || [];
     // Trades saved earlier (localStorage) are applied to the draft
     // capital and the rosters, so Team Breakdown and Trade Central
-    // open on the traded state.
+    // open on the traded state. The shared trades are then pulled
+    // from Firestore and swapped in, so everyone sees the same ones.
     loadTrades();
+    syncTradesFromFirebase();
     // Auctions saved earlier (localStorage) are restored, and any
     // that expired while the page was closed are settled now.
     loadAuctions();
