@@ -356,7 +356,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Breakdown follows claim, grid on top</p>
+<p class="version">Version Dec 9 — Top grid merged</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -3736,62 +3736,6 @@ function renderBlockPlayers(team, here) {
   here.appendChild(bt);
 }
 
-// The position grid: one row of slots (QB, RB1, RB2, RB3, WR1,
-// WR2, WR3, TE), one row of the surplus or deficit at each slot
-// against the league average, and one row of the league rank
-// (1st best to 14th worst) at each slot. It sits at the top of
-// Team Breakdown, with the Points For / Points per Game
-// comparison.
-function renderPositionGrid(team, container) {
-  var leagueAvg = leagueLineupAverages(LEAGUE_DATA.teams || []);
-  var s = lineupStarters(team);
-  var slots = [
-    { label: 'QB', key: 'qb1' },
-    { label: 'RB1', key: 'rb1' },
-    { label: 'RB2', key: 'rb2' },
-    { label: 'RB3', key: 'rb3' },
-    { label: 'WR1', key: 'wr1' },
-    { label: 'WR2', key: 'wr2' },
-    { label: 'WR3', key: 'wr3' },
-    { label: 'TE', key: 'te1' }
-  ];
-  var st = document.createElement('table');
-  st.className = 'finder-grid';
-  var sh = document.createElement('tr');
-  slots.forEach(function (sl) {
-    var th = document.createElement('th');
-    th.textContent = sl.label;
-    sh.appendChild(th);
-  });
-  st.appendChild(sh);
-  var sr = document.createElement('tr');
-  slots.forEach(function (sl) {
-    var td = document.createElement('td');
-    var p = s[sl.key];
-    var avg = leagueAvg[sl.key];
-    if (!p || p.avg == null || avg == null) {
-      td.textContent = '—';
-    } else {
-      var d = p.avg - avg;
-      td.textContent = (d > 0 ? '+' : '') + d.toFixed(1);
-      td.className = d > 0 ? 'surplus' : (d < 0 ? 'deficit' : '');
-    }
-    sr.appendChild(td);
-  });
-  st.appendChild(sr);
-  // League rank at each slot, 1st best to 14th worst.
-  var ranks = leagueSlotRanks(LEAGUE_DATA.teams || []);
-  var rr = document.createElement('tr');
-  slots.forEach(function (sl) {
-    var td = document.createElement('td');
-    var r = ranks[sl.key] && ranks[sl.key][team.id];
-    td.textContent = r != null ? ordinal(r) : '—';
-    rr.appendChild(td);
-  });
-  st.appendChild(rr);
-  container.appendChild(st);
-}
-
 function renderTradeFinder(team, here) {
   var h = document.createElement('h3');
   h.textContent = 'Trade Finder';
@@ -4111,8 +4055,12 @@ function leagueSlotAverages(teams) {
 }
 
 // The selected team's Points For (Total and per game) against
-// the league average — this goes in the top row, in line with
-// the team picker.
+// the league average, and the position surplus/deficit and rank,
+// all in one grid at the top of Team Breakdown, in line with the
+// team picker. Header: Stat, Team, League Avg, Diff, then QB,
+// RB1, RB2, RB3, WR1, WR2, WR3, TE. Row 2 is Points For (Total)
+// with the +/- at each position; row 3 is Points per Game with
+// the league rank at each position.
 function renderComparison(team) {
   var leagueBox = document.getElementById('league-here');
   if (!leagueBox || !LEAGUE_DATA) return;
@@ -4121,21 +4069,49 @@ function renderComparison(team) {
   var games = (rec.wins || 0) + (rec.losses || 0);
   var pf = rec.pointsFor || 0;
   var ppg = games ? pf / games : 0;
+  var leagueAvg = leagueLineupAverages(LEAGUE_DATA.teams || []);
+  var s = lineupStarters(team);
+  var ranks = leagueSlotRanks(LEAGUE_DATA.teams || []);
+  var slots = [
+    { label: 'QB', key: 'qb1' },
+    { label: 'RB1', key: 'rb1' },
+    { label: 'RB2', key: 'rb2' },
+    { label: 'RB3', key: 'rb3' },
+    { label: 'WR1', key: 'wr1' },
+    { label: 'WR2', key: 'wr2' },
+    { label: 'WR3', key: 'wr3' },
+    { label: 'TE', key: 'te1' }
+  ];
   function diffCell(d) {
     var cls = d > 0 ? 'above' : (d < 0 ? 'below' : '');
     var sign = d > 0 ? '+' : '';
     return '<td class="center ' + cls + '">' + sign + d.toFixed(1) + '</td>';
   }
+  function slotCell(sl) {
+    var p = s[sl.key];
+    var avg = leagueAvg[sl.key];
+    if (!p || p.avg == null || avg == null) return '<td class="center">—</td>';
+    var d = p.avg - avg;
+    var cls = d > 0 ? 'surplus' : (d < 0 ? 'deficit' : '');
+    var sign = d > 0 ? '+' : '';
+    return '<td class="center ' + cls + '">' + sign + d.toFixed(1) + '</td>';
+  }
+  function rankCell(sl) {
+    var r = ranks[sl.key] && ranks[sl.key][team.id];
+    return '<td class="center">' + (r != null ? ordinal(r) : '—') + '</td>';
+  }
+  var head = '<tr><th>Stat</th><th class="center">Team</th><th class="center">League Avg</th><th class="center">Diff</th>';
+  slots.forEach(function (sl) { head += '<th class="center">' + sl.label + '</th>'; });
+  head += '</tr>';
+  var row2 = '<tr><td>Points For (Total)</td><td class="center">' + pf.toFixed(1) + '</td><td class="center">' + avgs.avgPF.toFixed(1) + '</td>' + diffCell(pf - avgs.avgPF);
+  slots.forEach(function (sl) { row2 += slotCell(sl); });
+  row2 += '</tr>';
+  var row3 = '<tr><td>Points per Game</td><td class="center">' + ppg.toFixed(1) + '</td><td class="center">' + avgs.avgPPG.toFixed(1) + '</td>' + diffCell(ppg - avgs.avgPPG);
+  slots.forEach(function (sl) { row3 += rankCell(sl); });
+  row3 += '</tr>';
   leagueBox.innerHTML =
     '<h3>vs the League</h3>' +
-    '<table class="compare">' +
-    '<tr><th>Stat</th><th class="center">Team</th><th class="center">League Avg</th><th class="center">Diff</th></tr>' +
-    '<tr><td>Points For (Total)</td><td class="center">' + pf.toFixed(1) + '</td><td class="center">' + avgs.avgPF.toFixed(1) + '</td>' + diffCell(pf - avgs.avgPF) + '</tr>' +
-    '<tr><td>Points per Game</td><td class="center">' + ppg.toFixed(1) + '</td><td class="center">' + avgs.avgPPG.toFixed(1) + '</td>' + diffCell(ppg - avgs.avgPPG) + '</tr>' +
-    '</table>';
-  // The position grid sits here too, under the Points For /
-  // Points per Game comparison.
-  renderPositionGrid(team, leagueBox);
+    '<table class="compare">' + head + row2 + row3 + '</table>';
 }
 
 
