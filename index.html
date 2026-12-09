@@ -129,19 +129,26 @@
   .auction-pane .auction-bid-form label { display: block; padding: 2px 0; cursor: pointer; font-size: 13px; }
   .auction-pane .auction-bid-form label input { margin-right: 6px; }
   .auction-pane .auction-bid-form .bid-picks { max-height: 150px; overflow-y: auto; border: 1px solid #ccc; border-radius: 4px; padding: 4px 10px; margin: 4px 0 8px; }
-  /* Trade Block: one pane per team, 3 wide, each with a grid of
-     little player boxes (one per player) plus a "looking for" row.
-     A box is two lines: "QB - GB" with the heart button top-right,
-     then the short name with the square button bottom-right. The
-     border colour is the position: QB red, RB green, WR blue,
+  /* Trade Block: one big grid, a column per team. Your claimed
+     team is the leftmost column, the rest follow by record.
+     Each column is: team name, then "Looking for" as the second
+     row, then one player box per player, stacked. A box is two
+     lines: "QB - GB" with the heart button top-right, then the
+     short name with the square button bottom-right. The border
+     colour is the position: QB red, RB green, WR blue,
      TE orange, D/ST brown, K purple, P powder blue. */
-  .tradeblock-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  .tradeblock-pane { flex: 1 1 280px; min-width: 0; border: 1px solid #ccc; border-radius: 4px; padding: 12px; }
-  .tradeblock-pane h3 { font-size: 16px; margin: 0 0 8px; color: #1a5c2a; }
-  .tradeblock-pane h4 { font-size: 14px; margin: 12px 0 4px; color: #1a5c2a; }
-  .tradeblock-pane .tradeblock-note { color: #555; font-size: 13px; margin: 0 0 8px; }
-  .tradeblock-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tradeblock-box { flex: 1 1 120px; max-width: 170px; min-width: 0; border: 2px solid #999; border-radius: 6px; padding: 5px 7px; font-size: 13px; line-height: 1.35; background: #fff; }
+  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 150px); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
+  .tradeblock-col { min-width: 0; }
+  .tradeblock-col h3 { font-size: 15px; margin: 0 0 6px; color: #1a5c2a; }
+  .tradeblock-col .tradeblock-note { color: #555; font-size: 12px; margin: 0 0 6px; }
+  .tradeblock-wants { font-size: 12px; margin-bottom: 8px; min-height: 20px; }
+  .tradeblock-wants .want-label { color: #777; font-size: 11px; display: block; margin-bottom: 2px; }
+  .tradeblock-wants button.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #999; border-radius: 10px; cursor: pointer; background: #fff; font-size: 12px; line-height: 1.5; }
+  .tradeblock-wants button.want-chip.on { background: #1a5c2a; color: #fff; border-color: #1a5c2a; }
+  .tradeblock-wants span.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #1a5c2a; border-radius: 10px; background: #e8f5e9; font-size: 12px; line-height: 1.5; }
+  .tradeblock-wants .want-none { color: #999; }
+  .tradeblock-grid { display: flex; flex-direction: column; gap: 8px; }
+  .tradeblock-box { flex: none; width: 100%; border: 2px solid #999; border-radius: 6px; padding: 5px 7px; font-size: 13px; line-height: 1.35; background: #fff; box-sizing: border-box; }
   .tradeblock-box.pos-QB { border-color: #c62828; }
   .tradeblock-box.pos-RB { border-color: #2e7d32; }
   .tradeblock-box.pos-WR { border-color: #1565c0; }
@@ -321,7 +328,7 @@
   </div>
   <div id="trade-block-here" style="display:none">
     <p class="sub">Every team's trade block: the players a team is willing to move, and what it is looking to get back. Pick your team at the top of the page to edit your own block — tick a player to put them on the block, and tick what you are looking for. You can also tick a player on another team's block to show you are interested in them. Blocks are shared, so every manager sees the same ones.</p>
-    <div class="tradeblock-row" id="tradeblock-panes-here"></div>
+    <div class="tradeblock-all" id="tradeblock-panes-here"></div>
   </div>
   <div id="trade-auctions-here" style="display:none">
     <p class="sub">Nominate a player for auction and other teams bid on them with their future draft capital. Each auction starts blind — nobody sees the bids — and turns live in the last hour before the deadline, when only the teams that bid during the blind part can keep bidding. Up to 3 auctions can run at once.</p>
@@ -352,7 +359,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Trade Block player boxes</p>
+<p class="version">Version Dec 9 — Trade Block big grid</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2872,27 +2879,74 @@ function renderTradeBlock() {
   if (!holder) return;
   holder.innerHTML = '';
   var teams = (LEAGUE_DATA.teams || []).slice().sort(byRecord);
+  // Your claimed team goes in the leftmost column; the rest follow
+  // by record. The manager is not a team, so in manager view (or
+  // unclaimed) every team stays in record order.
+  var mine = claimedTeamId();
+  if (mine && !isManager()) {
+    teams.sort(function (a, b) {
+      if (a.id === mine) return -1;
+      if (b.id === mine) return 1;
+      return 0;
+    });
+  }
   var posOrder = ['QB', 'RB', 'WR', 'TE', 'K', 'P', 'D/ST'];
   teams.forEach(function (team) {
     var block = tradeBlockFor(team.id);
-    var pane = document.createElement('div');
-    pane.className = 'tradeblock-pane';
+    var col = document.createElement('div');
+    col.className = 'tradeblock-col';
     var h = document.createElement('h3');
     h.textContent = team.name || team.nickname || ('Team ' + team.id);
-    pane.appendChild(h);
+    col.appendChild(h);
     var editable = canEditTradeBlock(team.id);
     var interest = canExpressInterest(team.id);
     if (editable && claimedTeamId() === team.id) {
       var note = document.createElement('p');
       note.className = 'tradeblock-note';
-      note.textContent = 'This is your block — tick a player to put them on it.';
-      pane.appendChild(note);
+      note.textContent = 'Your team — tap a square to put a player on the block.';
+      col.appendChild(note);
     } else if (interest) {
       var inote = document.createElement('p');
       inote.className = 'tradeblock-note';
-      inote.textContent = 'Tick a player to show you are interested in them.';
-      pane.appendChild(inote);
+      inote.textContent = 'Tap a heart to show interest.';
+      col.appendChild(inote);
     }
+    // Second row under the team name: what this team is looking
+    // for. Editable teams get tap-to-toggle chips; everyone else
+    // sees only the wants the team has listed.
+    var wants = document.createElement('div');
+    wants.className = 'tradeblock-wants';
+    var wl = document.createElement('span');
+    wl.className = 'want-label';
+    wl.textContent = 'Looking for';
+    wants.appendChild(wl);
+    TRADEBLOCK_WANTS.forEach(function (w) {
+      var short = w === 'Draft Picks' ? 'Picks' : w;
+      var on = block.wants.indexOf(w) !== -1;
+      if (editable) {
+        var chip = document.createElement('button');
+        chip.className = 'want-chip' + (on ? ' on' : '');
+        chip.type = 'button';
+        chip.textContent = short;
+        chip.title = on ? 'Looking for ' + w + ' — tap to take it off' : 'Tap to say you are looking for ' + w;
+        chip.onclick = (function (tid, want) {
+          return function () { onTradeBlockWantChange(tid, want, tradeBlockFor(tid).wants.indexOf(want) === -1); };
+        })(team.id, w);
+        wants.appendChild(chip);
+      } else if (on) {
+        var chip2 = document.createElement('span');
+        chip2.className = 'want-chip';
+        chip2.textContent = short;
+        wants.appendChild(chip2);
+      }
+    });
+    if (!editable && !block.wants.length) {
+      var wn = document.createElement('span');
+      wn.className = 'want-none';
+      wn.textContent = '—';
+      wants.appendChild(wn);
+    }
+    col.appendChild(wants);
     var players = [];
     (team.roster && team.roster.entries || []).forEach(function (e) {
       var p = e.playerPoolEntry && e.playerPoolEntry.player;
@@ -2965,29 +3019,8 @@ function renderTradeBlock() {
       }
       grid.appendChild(box);
     });
-    pane.appendChild(grid);
-    var wh = document.createElement('h4');
-    wh.textContent = 'Looking for';
-    pane.appendChild(wh);
-    var wants = document.createElement('div');
-    wants.className = 'tradeblock-wants';
-    TRADEBLOCK_WANTS.forEach(function (w) {
-      var label = document.createElement('label');
-      var wcb = document.createElement('input');
-      wcb.type = 'checkbox';
-      wcb.checked = block.wants.indexOf(w) !== -1;
-      wcb.disabled = !editable;
-      wcb.onchange = (function (tid, want) {
-        return function () { onTradeBlockWantChange(tid, want, this.checked); };
-      })(team.id, w);
-      label.appendChild(wcb);
-      var span = document.createElement('span');
-      span.textContent = w;
-      label.appendChild(span);
-      wants.appendChild(label);
-    });
-    pane.appendChild(wants);
-    holder.appendChild(pane);
+    col.appendChild(grid);
+    holder.appendChild(col);
   });
 }
 
