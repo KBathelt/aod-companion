@@ -289,7 +289,7 @@
     <p class="sub">Nominate a player for auction and other teams bid on them with their future draft capital. Each auction starts blind — nobody sees the bids — and turns live in the last hour before the deadline, when only the teams that bid during the blind part can keep bidding. Up to 3 auctions can run at once.</p>
     <div id="auction-nominate-here"></div>
     <div class="auction-row" id="auction-panes-here"></div>
-    <p class="draft-note">A bid is one or more of your 2027 draft picks (Rounds 3-15 only — Rounds 1 and 2 are for keepers). The high bid is the one with the earliest pick. When the deadline passes, the highest bidder gets the player and the nominating team gets the picks. Bids and auctions are saved in this browser, so they survive a refresh.</p>
+    <p class="draft-note">A bid is one or more of your 2027 draft picks (Rounds 3-15 only — Rounds 1 and 2 are for keepers). The high bid is the one with the earliest pick. When the deadline passes, the highest bidder gets the player and the nominating team gets the picks. Auctions and bids are shared, so every manager sees the same ones — refresh the page to pick up a bid placed while you had it open.</p>
   </div>
 </div>
 
@@ -314,7 +314,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 8 — Team claims</p>
+<p class="version">Version Dec 9 — Auctions: shared on Firebase</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -1975,6 +1975,78 @@ function saveAuctions() {
   try { localStorage.setItem(AUCTION_KEY, JSON.stringify(AUCTIONS)); } catch (e) {}
 }
 
+// Write one auction to the shared store, or delete it from there.
+// Guarded so the page still works localStorage-only when Firebase
+// cannot be reached.
+function saveAuctionToCloud(auction) {
+  if (!firebaseReady()) return;
+  FIRESTORE.collection('auctions').doc(auction.id).set(auction).catch(function () {});
+}
+function deleteAuctionFromCloud(auctionId) {
+  if (!firebaseReady()) return;
+  FIRESTORE.collection('auctions').doc(auctionId).delete().catch(function () {});
+}
+
+// Apply the recorded outcome of an auction that ended elsewhere:
+// the winner gets the player and the nominating team gets the
+// picks. Only moves the player if they are still on the nominating
+// team, so a second sync cannot move them twice.
+function applyAuctionOutcome(auction) {
+  if (!auction.winnerTeamId || !auction.winningPicks) return;
+  if (!findRosterEntry(auction.fromTeamId, auction.playerId)) return;
+  movePlayer({ playerId: auction.playerId }, auction.fromTeamId, auction.winnerTeamId, false);
+  (auction.winningPicks || []).forEach(function (pk) { movePick(pk, auction.winnerTeamId, auction.fromTeamId); });
+}
+
+// Pull the shared auctions in. The cloud wins, but a bid placed
+// while offline is kept by merging bids by team (latest wins), so
+// it is not lost. An auction that ended elsewhere has its outcome
+// applied here (player and picks move) unless this browser already
+// resolved it. If the cloud is empty and this browser has auctions,
+// they are uploaded once (migration).
+function syncAuctionsFromFirebase() {
+  if (!firebaseReady()) return;
+  FIRESTORE.collection('auctions').orderBy('id').get().then(function (snap) {
+    var cloud = [];
+    snap.forEach(function (doc) { cloud.push(doc.data()); });
+    if (cloud.length) {
+      var next = [];
+      cloud.forEach(function (c) {
+        var local = null;
+        AUCTIONS.forEach(function (a) { if (a.id === c.id) local = a; });
+        if (!local) {
+          next.push(c);
+          if (c.status === 'ended' && c.winnerTeamId) applyAuctionOutcome(c);
+        } else if (local.status === 'open' && c.status === 'ended') {
+          next.push(c);
+          if (c.winnerTeamId) applyAuctionOutcome(c);
+        } else if (local.status === 'open') {
+          var bidsByTeam = {};
+          (local.bids || []).forEach(function (b) { bidsByTeam[b.teamId] = b; });
+          (c.bids || []).forEach(function (b) {
+            var old = bidsByTeam[b.teamId];
+            if (!old || (b.at || 0) >= (old.at || 0)) bidsByTeam[b.teamId] = b;
+          });
+          c.bids = [];
+          Object.keys(bidsByTeam).forEach(function (tid) { c.bids.push(bidsByTeam[tid]); });
+          next.push(c);
+        } else {
+          next.push(local);
+        }
+      });
+      AUCTIONS = next;
+      saveAuctions();
+      renderAuctionPanes();
+      renderDraftGrid();
+      renderBreakdown();
+    } else if (AUCTIONS.length) {
+      AUCTIONS.forEach(function (a) {
+        FIRESTORE.collection('auctions').doc(a.id).set(a).catch(function () {});
+      });
+    }
+  }).catch(function () {});
+}
+
 function auctionPhase(auction) {
   if (auction.status !== 'open') return 'ended';
   var now = Date.now();
@@ -2197,6 +2269,7 @@ function placeBid(auctionId) {
     auction.bids.push(newBid);
   }
   saveAuctions();
+  saveAuctionToCloud(auction);
   renderAuctionPanes();
   setAuctionMsg(auctionId, phase === 'blind' ? 'Bid placed. Nobody can see it until the live part.' : 'Bid placed.');
 }
@@ -2219,6 +2292,7 @@ function resolveAuction(auction) {
     auction.noPlayer = true;
   }
   saveAuctions();
+  saveAuctionToCloud(auction);
   renderDraftGrid();
 }
 
@@ -2230,6 +2304,7 @@ function removeAuction(auctionId) {
   if (idx === -1) return;
   AUCTIONS.splice(idx, 1);
   delete AUCTION_SHOWN_PHASE[auctionId];
+  deleteAuctionFromCloud(auctionId);
   saveAuctions();
   renderAuctionPanes();
 }
@@ -2475,6 +2550,7 @@ function startAuction() {
   };
   AUCTIONS.push(auction);
   saveAuctions();
+  saveAuctionToCloud(auction);
   renderAuctionPanes();
   setAuctionStatus(auction.playerName + ' is up for auction until ' + new Date(endsAt).toLocaleString() + '.');
 }
@@ -3737,8 +3813,10 @@ fetch(LEAGUE_URL)
     // manager removed is dropped on the next load.
     syncClaimsFromFirebase();
     // Auctions saved earlier (localStorage) are restored, and any
-    // that expired while the page was closed are settled now.
+    // that expired while the page was closed are settled now. The
+    // shared auctions are then pulled from Firestore and merged in.
     loadAuctions();
+    syncAuctionsFromFirebase();
     // Division names come from the settings; each team carries a
     // divisionId that says which division it belongs to.
     var settings = data.settings || {};
