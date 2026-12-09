@@ -137,17 +137,15 @@
      short name with the square button bottom-right. The border
      colour is the position: QB red, RB green, WR blue,
      TE orange, D/ST brown, K purple, P powder blue. */
-  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 150px); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
-  .tradeblock-col { min-width: 0; }
-  .tradeblock-col h3 { font-size: 15px; margin: 0 0 6px; color: #1a5c2a; }
-  .tradeblock-wants { font-size: 12px; margin-bottom: 8px; min-height: 20px; }
+  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 150px); gap: 8px 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
+  .tradeblock-head { font-size: 15px; margin: 0; color: #1a5c2a; }
+  .tradeblock-wants { font-size: 12px; min-height: 20px; }
   .tradeblock-wants .want-label { color: #777; font-size: 11px; display: block; margin-bottom: 2px; }
   .tradeblock-wants button.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #999; border-radius: 10px; cursor: pointer; background: #fff; font-size: 12px; line-height: 1.5; }
   .tradeblock-wants button.want-chip.on { background: #1a5c2a; color: #fff; border-color: #1a5c2a; }
   .tradeblock-wants span.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #1a5c2a; border-radius: 10px; background: #e8f5e9; font-size: 12px; line-height: 1.5; }
   .tradeblock-wants .want-none { color: #999; }
-  .tradeblock-grid { display: flex; flex-direction: column; gap: 8px; }
-  .tradeblock-box { flex: none; width: 100%; border: 2px solid #999; border-radius: 6px; padding: 5px 7px; font-size: 13px; line-height: 1.35; background: #fff; box-sizing: border-box; }
+  .tradeblock-box { width: 100%; border: 2px solid #999; border-radius: 6px; padding: 5px 7px; font-size: 13px; line-height: 1.35; background: #fff; box-sizing: border-box; }
   .tradeblock-box.pos-QB { border-color: #c62828; }
   .tradeblock-box.pos-RB { border-color: #2e7d32; }
   .tradeblock-box.pos-WR { border-color: #1565c0; }
@@ -358,7 +356,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Finder On the block tab</p>
+<p class="version">Version Dec 9 — Breakdown follows claim, grid on top</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -1084,7 +1082,10 @@ function computePosRanks(teams) {
   });
 }
 
-// Fill the team picker dropdown, best record first.
+// Fill the team picker dropdown, best record first. It defaults
+// to the claimed team (the "I am" selection at the top), so you
+// see your own team — but you can still pick any other team to
+// view them instead.
 function buildTeamPicker(teams) {
   var picker = document.getElementById('team-picker');
   picker.innerHTML = '';
@@ -1095,6 +1096,8 @@ function buildTeamPicker(teams) {
     opt.textContent = t.name || t.nickname || ('Team ' + t.id);
     picker.appendChild(opt);
   });
+  var mine = claimedTeamId();
+  if (mine && !isManager()) picker.value = String(mine);
 }
 
 // ---- Future Draft Capital ----
@@ -1371,6 +1374,14 @@ function onClaimChange() {
   applyClaimToTrade();
   renderManagerClaims();
   renderAuctions();
+  // The Team Breakdown picker follows the "I am" selection: when
+  // you claim a team, the breakdown shows that team. You can
+  // still pick another team in the breakdown picker to view them.
+  var mine = claimedTeamId();
+  if (mine && !isManager()) {
+    var bp = document.getElementById('team-picker');
+    if (bp) { bp.value = String(mine); renderBreakdown(); }
+  }
 }
 
 // Pull the shared claims in. If the manager removed my claim, or
@@ -2890,13 +2901,20 @@ function renderTradeBlock() {
     });
   }
   var posOrder = ['QB', 'RB', 'WR', 'TE', 'K', 'P', 'D/ST'];
-  teams.forEach(function (team) {
+  // One shared grid, not one column per team: every team's header
+  // sits in row 1, its "Looking for" in row 2, and its player
+  // boxes in rows 3, 4, 5... so the boxes line up on the same row
+  // level across teams. A team with fewer players just ends
+  // higher up; a team with more runs further down.
+  teams.forEach(function (team, colIdx) {
+    var col = colIdx + 1;
     var block = tradeBlockFor(team.id);
-    var col = document.createElement('div');
-    col.className = 'tradeblock-col';
     var h = document.createElement('h3');
+    h.className = 'tradeblock-head';
+    h.style.gridColumn = col;
+    h.style.gridRow = 1;
     h.textContent = team.name || team.nickname || ('Team ' + team.id);
-    col.appendChild(h);
+    holder.appendChild(h);
     var editable = canEditTradeBlock(team.id);
     var interest = canExpressInterest(team.id);
     // Second row under the team name: what this team is looking
@@ -2904,6 +2922,8 @@ function renderTradeBlock() {
     // sees only the wants the team has listed.
     var wants = document.createElement('div');
     wants.className = 'tradeblock-wants';
+    wants.style.gridColumn = col;
+    wants.style.gridRow = 2;
     var wl = document.createElement('span');
     wl.className = 'want-label';
     wl.textContent = 'Looking for';
@@ -2934,7 +2954,7 @@ function renderTradeBlock() {
       wn.textContent = '—';
       wants.appendChild(wn);
     }
-    col.appendChild(wants);
+    holder.appendChild(wants);
     var players = [];
     (team.roster && team.roster.entries || []).forEach(function (e) {
       var p = e.playerPoolEntry && e.playerPoolEntry.player;
@@ -2951,15 +2971,16 @@ function renderTradeBlock() {
       if (ia !== ib) return ia - ib;
       return (a.name || '').localeCompare(b.name || '');
     });
-    // One little box per player: "QB - GB" with the heart button
-    // top-right, then the short name with the square button
-    // bottom-right. The border colour is the position.
-    var grid = document.createElement('div');
-    grid.className = 'tradeblock-grid';
-    players.forEach(function (pl) {
+    // One little box per player, each in its own shared row so
+    // the boxes line up across teams: "QB - GB" with the heart
+    // button top-right, then the short name with the square
+    // button bottom-right. The border colour is the position.
+    players.forEach(function (pl, rowIdx) {
       var onBlock = block.available.indexOf(pl.id) !== -1;
       var box = document.createElement('div');
       box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '');
+      box.style.gridColumn = col;
+      box.style.gridRow = 3 + rowIdx;
       var line1 = document.createElement('div');
       line1.className = 'tb-line';
       var posSpan = document.createElement('span');
@@ -2967,7 +2988,7 @@ function renderTradeBlock() {
       posSpan.textContent = pl.pos + (pl.nfl ? ' - ' + pl.nfl : '');
       line1.appendChild(posSpan);
       // The heart (top) shows interest. It only appears where you
-      // can show interest — another team's pane.
+      // can show interest — another team's column.
       if (interest) {
         var heart = document.createElement('button');
         heart.className = 'tb-btn tb-heart' + (amInterested(block, pl.id) ? ' on' : '');
@@ -2986,8 +3007,8 @@ function renderTradeBlock() {
       nameSpan.textContent = shortName(pl.name);
       line2.appendChild(nameSpan);
       // The square (bottom) puts the player on the block. It only
-      // appears where you can edit the block — your own pane, or
-      // any pane for the league manager.
+      // appears where you can edit the block — your own column, or
+      // any column for the league manager.
       if (editable) {
         var sq = document.createElement('button');
         sq.className = 'tb-btn tb-square' + (onBlock ? ' on' : '');
@@ -3005,10 +3026,8 @@ function renderTradeBlock() {
         it.textContent = 'Interested: ' + who.join(', ');
         box.appendChild(it);
       }
-      grid.appendChild(box);
+      holder.appendChild(box);
     });
-    col.appendChild(grid);
-    holder.appendChild(col);
   });
 }
 
@@ -3717,15 +3736,15 @@ function renderBlockPlayers(team, here) {
   here.appendChild(bt);
 }
 
-function renderTradeFinder(team, here) {
-  var h = document.createElement('h3');
-  h.textContent = 'Trade Finder';
-  here.appendChild(h);
+// The position grid: one row of slots (QB, RB1, RB2, RB3, WR1,
+// WR2, WR3, TE), one row of the surplus or deficit at each slot
+// against the league average, and one row of the league rank
+// (1st best to 14th worst) at each slot. It sits at the top of
+// Team Breakdown, with the Points For / Points per Game
+// comparison.
+function renderPositionGrid(team, container) {
   var leagueAvg = leagueLineupAverages(LEAGUE_DATA.teams || []);
   var s = lineupStarters(team);
-  // Surplus and deficit grid on Kurt's scale: one row of slots,
-  // one row of the surplus or deficit at each slot, no player
-  // names. Slots are QB, RB1, RB2, RB3, WR1, WR2, WR3, TE.
   var slots = [
     { label: 'QB', key: 'qb1' },
     { label: 'RB1', key: 'rb1' },
@@ -3770,7 +3789,13 @@ function renderTradeFinder(team, here) {
     rr.appendChild(td);
   });
   st.appendChild(rr);
-  here.appendChild(st);
+  container.appendChild(st);
+}
+
+function renderTradeFinder(team, here) {
+  var h = document.createElement('h3');
+  h.textContent = 'Trade Finder';
+  here.appendChild(h);
   // Upgrade targets grid: depth players on other teams who beat
   // the weakest starter at that spot. Shop by position: All, QB,
   // RB, WR, TE.
@@ -4108,6 +4133,9 @@ function renderComparison(team) {
     '<tr><td>Points For (Total)</td><td class="center">' + pf.toFixed(1) + '</td><td class="center">' + avgs.avgPF.toFixed(1) + '</td>' + diffCell(pf - avgs.avgPF) + '</tr>' +
     '<tr><td>Points per Game</td><td class="center">' + ppg.toFixed(1) + '</td><td class="center">' + avgs.avgPPG.toFixed(1) + '</td>' + diffCell(ppg - avgs.avgPPG) + '</tr>' +
     '</table>';
+  // The position grid sits here too, under the Points For /
+  // Points per Game comparison.
+  renderPositionGrid(team, leagueBox);
 }
 
 
