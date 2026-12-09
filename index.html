@@ -337,7 +337,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — League Manager is a 15th team</p>
+<p class="version">Version Dec 9 — Permissions everywhere, no team-6 defaults</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -1802,8 +1802,11 @@ function renderTrade() {
         picker.appendChild(opt);
       });
       if (side === 'a') {
-        var kurt = teams.filter(function (t) { return t.id === 6; })[0];
-        picker.value = kurt ? String(kurt.id) : String(sorted[0].id);
+        // Default to the claimed team (if it is a real team), else
+        // the best-record team. Claims lock side A right after.
+        var mineA = claimedTeamId();
+        var myTeamA = (mineA && !isManager()) ? teams.filter(function (t) { return t.id === mineA; })[0] : null;
+        picker.value = myTeamA ? String(myTeamA.id) : String(sorted[0].id);
       } else {
         var aId = Number(document.getElementById('trade-team-a').value);
         var other = sorted.filter(function (t) { return t.id !== aId; })[0];
@@ -2445,8 +2448,12 @@ function auctionPane(auction) {
       opt.textContent = t.name || t.nickname || ('Team ' + t.id);
       teamPicker.appendChild(opt);
     });
-    var kurtTeam = sorted.filter(function (t) { return t.id === 6 && t.id !== auction.fromTeamId; })[0];
-    teamPicker.value = kurtTeam ? String(kurtTeam.id) : (teamPicker.children.length ? teamPicker.children[0].value : '');
+    // Default to the claimed team (if it is a real team and not the
+    // nominating team), else the first team in the list. Claims lock
+    // the picker to the claimed team right after.
+    var mineBid = claimedTeamId();
+    var myBidTeam = (mineBid && !isManager()) ? sorted.filter(function (t) { return t.id === mineBid && t.id !== auction.fromTeamId; })[0] : null;
+    teamPicker.value = myBidTeam ? String(myBidTeam.id) : (teamPicker.children.length ? teamPicker.children[0].value : '');
     // Claims: a claimed team can only bid as itself, so the picker
     // is locked to its team (and the picks below are its own). The
     // manager can bid as any team.
@@ -2620,8 +2627,11 @@ function renderAuctions() {
       opt.textContent = t.name || t.nickname || ('Team ' + t.id);
       teamPicker.appendChild(opt);
     });
-    var kurt = sorted.filter(function (t) { return t.id === 6; })[0];
-    teamPicker.value = kurt ? String(kurt.id) : String(sorted[0].id);
+    // Default to the claimed team (if it is a real team), else the
+    // best-record team. Claims lock the picker right after.
+    var mineNom = claimedTeamId();
+    var myNomTeam = (mineNom && !isManager()) ? sorted.filter(function (t) { return t.id === mineNom; })[0] : null;
+    teamPicker.value = myNomTeam ? String(myNomTeam.id) : String(sorted[0].id);
     teamPicker.onchange = onAuctionNominateTeamChange;
     // Claims: a claimed team can only nominate its own players, so
     // the picker is locked to its team. The manager can nominate
