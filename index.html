@@ -142,10 +142,10 @@
      in rows of 14 — a new row starts when there are more than 14.
      The grid scrolls sideways on a narrow screen, like the grid
      below it. */
-  #tradeblock-example-here { display: grid; grid-template-columns: repeat(14, 140px); gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
-  #tradeblock-example-here .tradeblock-box { width: 140px; }
+  #tradeblock-example-here { display: grid; grid-template-columns: repeat(14, 122px); gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+  #tradeblock-example-here .tradeblock-box { width: 122px; }
   .tradeblock-empty-note { color: #999; font-size: 12px; }
-  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 140px); gap: 8px 12px; overflow: auto; max-height: 600px; padding-bottom: 8px; align-items: start; }
+  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 122px); gap: 8px 12px; overflow: auto; max-height: 600px; padding-bottom: 8px; align-items: start; }
   /* Team name headers stick to the top of the grid as you scroll
      down through the players. A sticky grid item can only move
      inside its own grid area, so each header's area spans all
@@ -158,10 +158,10 @@
   /* The leftmost column (your team, when claimed) sticks to the
      left as you scroll sideways. Same trick: each item's area
      spans all columns (grid-column 1 / -1) so it has the whole
-     grid width to travel across, and it stays 140px wide, lined
+     grid width to travel across, and it stays 122px wide, lined
      up at the left. */
-  .tb-col1 { position: sticky; left: 0; z-index: 2; grid-column: 1 / -1 !important; justify-self: start; width: 140px; }
-  .tradeblock-box.tb-col1 { width: 140px; }
+  .tb-col1 { position: sticky; left: 0; z-index: 2; grid-column: 1 / -1 !important; justify-self: start; width: 122px; }
+  .tradeblock-box.tb-col1 { width: 122px; }
   .tradeblock-wants.tb-col1 { background: #f4f4f4; }
   .tradeblock-wants { font-size: 12px; min-height: 20px; }
   .tradeblock-wants .want-label { color: #777; font-size: 11px; display: block; margin-bottom: 2px; }
@@ -178,10 +178,16 @@
   .tradeblock-box.pos-K { border-color: #7b1fa2; }
   .tradeblock-box.pos-P { border-color: #7fb8d8; }
   .tradeblock-box.on-block { background: #fff8e1; }
+  /* A player someone is interested in gets a light pink/red
+     background instead of the on-block yellow — the interest is
+     shown by the colour and the filled heart, not by a note. It
+     comes after .on-block so it wins when a player is both on
+     the block and has interest; the filled green square still
+     shows the player is on the block. */
+  .tradeblock-box.has-interest { background: #fce4ec; }
   .tradeblock-box .tb-line { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
   .tradeblock-box .tb-pos { font-weight: bold; white-space: nowrap; }
   .tradeblock-box .tb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tradeblock-box .tb-interest { font-size: 10px; color: #1a5c2a; margin-top: 2px; }
   .tradeblock-box button.tb-btn { background: none; border: none; padding: 0; margin: 0; cursor: pointer; flex: 0 0 auto; line-height: 0; }
   .tradeblock-box button.tb-btn:disabled { cursor: default; opacity: 0.35; }
   .tradeblock-box button.tb-btn svg { display: block; }
@@ -387,7 +393,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Trade Block top: all players, by per-game</p>
+<p class="version">Version Dec 9 — Trade Block: 122px boxes, D/ST team names</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2822,6 +2828,15 @@ function shortName(fullName) {
   return parts[0].charAt(0) + '. ' + parts.slice(1).join(' ');
 }
 
+// The name shown in a trade block box. A D/ST shows its team
+// name ("Eagles") instead of the shortened "E. D/ST" — the
+// full name is "Eagles D/ST", so the " D/ST" comes off. Everyone
+// else shows the short name ("J. Love").
+function tradeBlockName(pl) {
+  if (pl.pos === 'D/ST') return String(pl.name || '').replace(' D/ST', '');
+  return shortName(pl.name);
+}
+
 function tradeBlockFor(teamId) {
   var b = TRADEBLOCKS[String(teamId)];
   if (!b) {
@@ -3012,9 +3027,12 @@ function renderTradeBlock() {
     // button bottom-right. The border colour is the position.
     players.forEach(function (pl, rowIdx) {
       var onBlock = block.available.indexOf(pl.id) !== -1;
-      if (onBlock) examplePlayers.push(pl);
+      // Who is interested in this player — that colours the box
+      // light pink/red (and fills the heart), instead of a note.
+      var hasInterest = interestedTeams(block, pl.id).length > 0;
+      if (onBlock) { pl.hasInterest = hasInterest; examplePlayers.push(pl); }
       var box = document.createElement('div');
-      box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '') + (col === 1 ? ' tb-col1' : '');
+      box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '') + (hasInterest ? ' has-interest' : '') + (col === 1 ? ' tb-col1' : '');
       box.style.gridColumn = col;
       box.style.gridRow = 3 + rowIdx;
       var line1 = document.createElement('div');
@@ -3040,7 +3058,7 @@ function renderTradeBlock() {
       line2.className = 'tb-line';
       var nameSpan = document.createElement('span');
       nameSpan.className = 'tb-name';
-      nameSpan.textContent = shortName(pl.name);
+      nameSpan.textContent = tradeBlockName(pl);
       line2.appendChild(nameSpan);
       // The square (bottom) puts the player on the block. It only
       // appears where you can edit the block — your own column, or
@@ -3055,13 +3073,6 @@ function renderTradeBlock() {
         line2.appendChild(sq);
       }
       box.appendChild(line2);
-      var who = interestedTeams(block, pl.id);
-      if (who.length) {
-        var it = document.createElement('div');
-        it.className = 'tb-interest';
-        it.textContent = 'Interested: ' + who.join(', ');
-        box.appendChild(it);
-      }
       holder.appendChild(box);
     });
   });
@@ -3083,7 +3094,7 @@ function renderTradeBlock() {
       });
       examplePlayers.forEach(function (ep) {
         var exBox = document.createElement('div');
-        exBox.className = 'tradeblock-box pos-' + (ep.pos === 'D/ST' ? 'DST' : ep.pos) + ' on-block';
+        exBox.className = 'tradeblock-box pos-' + (ep.pos === 'D/ST' ? 'DST' : ep.pos) + ' on-block' + (ep.hasInterest ? ' has-interest' : '');
         var exLine1 = document.createElement('div');
         exLine1.className = 'tb-line';
         var exPos = document.createElement('span');
@@ -3095,7 +3106,7 @@ function renderTradeBlock() {
         exLine2.className = 'tb-line';
         var exName = document.createElement('span');
         exName.className = 'tb-name';
-        exName.textContent = shortName(ep.name);
+        exName.textContent = tradeBlockName(ep);
         exLine2.appendChild(exName);
         exBox.appendChild(exLine2);
         exHolder.appendChild(exBox);
