@@ -314,7 +314,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Auctions: shared on Firebase</p>
+<p class="version">Version Dec 9 — Auctions: picks show, manager-only remove</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2154,12 +2154,15 @@ function auctionBidPicks(auctionId) {
 }
 
 // Rebuild the pick tick boxes for one auction pane's bid form,
-// from the team picked in that pane.
-function renderAuctionBidPicks(auction) {
-  var holder = document.getElementById('bid-picks-' + auction.id);
+// from the team picked in that pane. The picker and holder can be
+// passed in directly: when a pane is first built it is not in the
+// page yet, so getElementById cannot find them. When the team is
+// changed later the pane is in the page, so they are looked up.
+function renderAuctionBidPicks(auction, pickerEl, holderEl) {
+  var holder = holderEl || document.getElementById('bid-picks-' + auction.id);
   if (!holder) return;
   holder.innerHTML = '';
-  var picker = document.getElementById('bid-team-' + auction.id);
+  var picker = pickerEl || document.getElementById('bid-team-' + auction.id);
   var teamId = picker ? Number(picker.value) : null;
   if (!teamId) return;
   ensureDraftSlots();
@@ -2297,6 +2300,10 @@ function resolveAuction(auction) {
 }
 
 function removeAuction(auctionId) {
+  // Only the league manager can remove an auction (or dismiss an
+  // ended one). The button is only shown to the manager, and this
+  // check is the backstop.
+  if (!isManager()) return;
   var idx = -1;
   for (var i = 0; i < AUCTIONS.length; i++) {
     if (AUCTIONS[i].id === auctionId) { idx = i; break; }
@@ -2431,15 +2438,18 @@ function auctionPane(auction) {
     msg.id = 'bid-msg-' + auction.id;
     form.appendChild(msg);
     pane.appendChild(form);
-    renderAuctionBidPicks(auction);
+    renderAuctionBidPicks(auction, teamPicker, picksHere);
   }
-  var rm = document.createElement('button');
-  rm.className = 'auction-remove';
-  rm.textContent = phase === 'ended' ? 'Dismiss this auction' : 'Remove this auction';
-  rm.onclick = (function (id) {
-    return function () { removeAuction(id); };
-  })(auction.id);
-  pane.appendChild(rm);
+  // Only the league manager sees the remove button.
+  if (isManager()) {
+    var rm = document.createElement('button');
+    rm.className = 'auction-remove';
+    rm.textContent = phase === 'ended' ? 'Dismiss this auction' : 'Remove this auction';
+    rm.onclick = (function (id) {
+      return function () { removeAuction(id); };
+    })(auction.id);
+    pane.appendChild(rm);
+  }
   return pane;
 }
 
