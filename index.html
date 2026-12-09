@@ -137,9 +137,12 @@
      short name with the square button bottom-right. The border
      colour is the position: QB red, RB green, WR blue,
      TE orange, D/ST brown, K purple, P powder blue. */
-  /* The example box at the top of the Trade Block: one player
-     who is on the block, same size as the boxes in the grid. */
-  #tradeblock-example-here { margin-bottom: 10px; }
+  /* The example boxes at the top of the Trade Block: every
+     player who is on a block, same size as the boxes in the grid,
+     in rows of 14 — a new row starts when there are more than 14.
+     The grid scrolls sideways on a narrow screen, like the grid
+     below it. */
+  #tradeblock-example-here { display: grid; grid-template-columns: repeat(14, 140px); gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
   #tradeblock-example-here .tradeblock-box { width: 140px; }
   .tradeblock-empty-note { color: #999; font-size: 12px; }
   .tradeblock-all { display: grid; grid-template-columns: repeat(14, 140px); gap: 8px 12px; overflow: auto; max-height: 600px; padding-bottom: 8px; align-items: start; }
@@ -384,7 +387,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Trade Block: example box on top</p>
+<p class="version">Version Dec 9 — Trade Block top: all players, by per-game</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2929,9 +2932,9 @@ function renderTradeBlock() {
     });
   }
   var posOrder = ['QB', 'RB', 'WR', 'TE', 'K', 'P', 'D/ST'];
-  // The first player found on any block, in the same order as
-  // the grid — this is the example box shown at the top.
-  var examplePlayer = null;
+  // Every player on any team's block, in the same order as the
+  // grid — these are the example boxes shown at the top.
+  var examplePlayers = [];
   // One shared grid, not one column per team: every team's header
   // sits in row 1, its "Looking for" in row 2, and its player
   // boxes in rows 3, 4, 5... so the boxes line up on the same row
@@ -2994,7 +2997,8 @@ function renderTradeBlock() {
         id: p.id,
         name: p.fullName || '',
         pos: POS_NAME[p.defaultPositionId] || '',
-        nfl: PRO_TEAM[p.proTeamId] || ''
+        nfl: PRO_TEAM[p.proTeamId] || '',
+        avg: seasonPoints(p).avg
       });
     });
     players.sort(function (a, b) {
@@ -3008,7 +3012,7 @@ function renderTradeBlock() {
     // button bottom-right. The border colour is the position.
     players.forEach(function (pl, rowIdx) {
       var onBlock = block.available.indexOf(pl.id) !== -1;
-      if (!examplePlayer && onBlock) examplePlayer = pl;
+      if (onBlock) examplePlayers.push(pl);
       var box = document.createElement('div');
       box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '') + (col === 1 ? ' tb-col1' : '');
       box.style.gridColumn = col;
@@ -3061,33 +3065,41 @@ function renderTradeBlock() {
       holder.appendChild(box);
     });
   });
-  // The example box at the top: the first player found on a
-  // block, in the same size and style as the boxes in the grid
-  // (same classes, same two lines), with the on-block background.
-  // It has no buttons — it is a showcase, and the same player
+  // The example boxes at the top: every player on a block, from
+  // every team, in the same size and style as the boxes in the
+  // grid (same classes, same two lines), with the on-block
+  // background, ordered by points per game, highest first. They
+  // have no buttons — they are a showcase, and each player
   // already has a working box in the grid below. When nobody has
   // put a player on the block yet, it shows a short note instead.
   var exHolder = document.getElementById('tradeblock-example-here');
   if (exHolder) {
     exHolder.innerHTML = '';
-    if (examplePlayer) {
-      var exBox = document.createElement('div');
-      exBox.className = 'tradeblock-box pos-' + (examplePlayer.pos === 'D/ST' ? 'DST' : examplePlayer.pos) + ' on-block';
-      var exLine1 = document.createElement('div');
-      exLine1.className = 'tb-line';
-      var exPos = document.createElement('span');
-      exPos.className = 'tb-pos';
-      exPos.textContent = examplePlayer.pos + (examplePlayer.nfl ? ' - ' + examplePlayer.nfl : '');
-      exLine1.appendChild(exPos);
-      exBox.appendChild(exLine1);
-      var exLine2 = document.createElement('div');
-      exLine2.className = 'tb-line';
-      var exName = document.createElement('span');
-      exName.className = 'tb-name';
-      exName.textContent = shortName(examplePlayer.name);
-      exLine2.appendChild(exName);
-      exBox.appendChild(exLine2);
-      exHolder.appendChild(exBox);
+    if (examplePlayers.length) {
+      examplePlayers.sort(function (a, b) {
+        var av = a.avg != null ? a.avg : -1;
+        var bv = b.avg != null ? b.avg : -1;
+        return bv - av;
+      });
+      examplePlayers.forEach(function (ep) {
+        var exBox = document.createElement('div');
+        exBox.className = 'tradeblock-box pos-' + (ep.pos === 'D/ST' ? 'DST' : ep.pos) + ' on-block';
+        var exLine1 = document.createElement('div');
+        exLine1.className = 'tb-line';
+        var exPos = document.createElement('span');
+        exPos.className = 'tb-pos';
+        exPos.textContent = ep.pos + (ep.nfl ? ' - ' + ep.nfl : '');
+        exLine1.appendChild(exPos);
+        exBox.appendChild(exLine1);
+        var exLine2 = document.createElement('div');
+        exLine2.className = 'tb-line';
+        var exName = document.createElement('span');
+        exName.className = 'tb-name';
+        exName.textContent = shortName(ep.name);
+        exLine2.appendChild(exName);
+        exBox.appendChild(exLine2);
+        exHolder.appendChild(exBox);
+      });
     } else {
       var exNote = document.createElement('span');
       exNote.className = 'tradeblock-empty-note';
