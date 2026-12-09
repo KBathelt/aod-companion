@@ -145,10 +145,6 @@
   table.tradeblock input { margin: 0; }
   .tradeblock-wants label { display: inline-block; margin: 2px 10px 2px 0; font-size: 13px; cursor: pointer; }
   .tradeblock-wants label input { margin-right: 4px; }
-  /* The manager's "Viewing as" toggle above the panes. */
-  #tradeblock-view-here { margin-bottom: 12px; }
-  #tradeblock-view-here button { font-size: 13px; padding: 4px 12px; margin-left: 6px; background: #eee; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
-  #tradeblock-view-here button.active { background: #1a5c2a; color: #fff; border-color: #1a5c2a; }
   /* Who is interested in a player, under the name. */
   .tradeblock-interest { font-size: 12px; color: #1a5c2a; }
   .auction-pane .auction-bid-form button { font-size: 13px; padding: 5px 12px; background: #1a5c2a; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
@@ -310,7 +306,6 @@
   </div>
   <div id="trade-block-here" style="display:none">
     <p class="sub">Every team's trade block: the players a team is willing to move, and what it is looking to get back. Pick your team at the top of the page to edit your own block — tick a player to put them on the block, and tick what you are looking for. You can also tick a player on another team's block to show you are interested in them. Blocks are shared, so every manager sees the same ones.</p>
-    <div id="tradeblock-view-here"></div>
     <div class="tradeblock-row" id="tradeblock-panes-here"></div>
   </div>
   <div id="trade-auctions-here" style="display:none">
@@ -342,7 +337,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Trade Block: interest + manager view</p>
+<p class="version">Version Dec 9 — League Manager is a 15th team</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -1268,7 +1263,13 @@ function renderDraftCapital(teamId) {
 // Jr. (team 6).
 var CLAIM_KEY = 'aod-claim';
 var BROWSER_KEY = 'aod-browser-id';
-var MANAGER_TEAM_ID = 6;
+// The league manager is a 15th entry in the "I am" list, not a
+// team: picking it gives the manager powers (process/remove any
+// trade, remove any auction or claim, edit any trade block,
+// nominate or bid for any team). Team 6 (Super Weenie Hut Jr.)
+// is a regular team like the rest.
+var MANAGER_TEAM_ID = 15;
+var MANAGER_NAME = 'League Manager';
 var CLAIMS = {}; // teamId -> { teamId, browserId, claimedAt }
 
 function myBrowserId() {
@@ -1287,8 +1288,8 @@ function claimedTeamId() {
 }
 function isManager() { return claimedTeamId() === MANAGER_TEAM_ID; }
 
-// Build the "I am" dropdown from the league teams. Called once the
-// ESPN data is in.
+// Build the "I am" dropdown from the league teams, plus a 15th
+// entry for the league manager. Called once the ESPN data is in.
 function buildClaimPicker() {
   if (!LEAGUE_DATA) return;
   var picker = document.getElementById('claim-picker');
@@ -1300,6 +1301,10 @@ function buildClaimPicker() {
     opt.textContent = t.name || t.nickname || ('Team ' + t.id);
     picker.appendChild(opt);
   });
+  var mgr = document.createElement('option');
+  mgr.value = MANAGER_TEAM_ID;
+  mgr.textContent = MANAGER_NAME;
+  picker.appendChild(mgr);
   var mine = claimedTeamId();
   if (mine) picker.value = String(mine);
   updateClaimNote();
@@ -1312,15 +1317,15 @@ function updateClaimNote() {
   if (!note) return;
   var mine = claimedTeamId();
   if (!mine) { note.textContent = ''; note.className = ''; return; }
+  if (isManager()) {
+    note.textContent = 'You are the League Manager. You can process and remove any trade, remove any auction, edit any trade block, and remove team claims.';
+    note.className = 'manager-tag';
+    return;
+  }
   var team = teamById(mine);
   var name = team ? (team.name || '') : ('Team ' + mine);
-  if (isManager()) {
-    note.textContent = 'You are ' + name + ' — league manager. You can process and remove any trade, and remove team claims.';
-    note.className = 'manager-tag';
-  } else {
-    note.textContent = 'You are ' + name + '. You can only trade and bid with this team.';
-    note.className = '';
-  }
+  note.textContent = 'You are ' + name + '. You can only trade and bid with this team.';
+  note.className = '';
 }
 
 // Pick (or unpick) a team. Writes the claim to this browser and to
@@ -1433,8 +1438,9 @@ function renderManagerClaims() {
     var team = teamById(Number(id));
     var row = document.createElement('div');
     var label = document.createElement('span');
-    label.textContent = (team ? (team.name || '') : ('Team ' + id)) +
-      (Number(id) === MANAGER_TEAM_ID ? ' (league manager)' : '');
+    var isMgr = Number(id) === MANAGER_TEAM_ID;
+    label.textContent = isMgr ? MANAGER_NAME :
+      (team ? (team.name || '') : ('Team ' + id));
     row.appendChild(label);
     var btn = document.createElement('button');
     btn.textContent = 'Remove claim';
@@ -2747,32 +2753,17 @@ function tradeBlockFor(teamId) {
   return b;
 }
 
-// The manager wears two hats on the Trade Block: 'team' (act as
-// Super Weenie Hut Jr., like any other team) and 'manager' (edit
-// any team's block). Regular teams only have the 'team' view.
-var TRADEBLOCK_VIEW = 'team';
-
-function setTradeBlockView(view) {
-  TRADEBLOCK_VIEW = view;
-  renderTradeBlock();
-}
-
-function tradeBlockManagerView() {
-  return isManager() && TRADEBLOCK_VIEW === 'manager';
-}
-
 function canEditTradeBlock(teamId) {
   if (!claimedTeamId()) return false;
-  if (tradeBlockManagerView()) return true;
+  if (isManager()) return true;
   return claimedTeamId() === teamId;
 }
 
-// A claimed team acting as its own team can show interest in
-// another team's player. In manager view there is no interest —
-// the manager is editing, not shopping.
+// A claimed team can show interest in another team's player. The
+// manager is not a team, so there is no interest in manager view.
 function canExpressInterest(teamId) {
   if (!claimedTeamId()) return false;
-  if (tradeBlockManagerView()) return false;
+  if (isManager()) return false;
   return claimedTeamId() !== teamId;
 }
 
@@ -2836,41 +2827,14 @@ function onTradeBlockWantChange(teamId, want, checked) {
 // One pane per team, 3 wide: a roster grid like Team Breakdown
 // (grouped by position, 14px, horizontal lines only) with a tick
 // box, then a "looking for" row. What the tick box means depends
-// on whose pane it is and which hat you are wearing:
-//  - Your own pane (or any pane in manager view): ticking puts the
-//    player on the block (available).
-//  - Another team's pane, acting as your team: ticking shows you
+// on whose pane it is:
+//  - Your own pane (or any pane, for the league manager): ticking
+//    puts the player on the block (available).
+//  - Another team's pane, for a claimed team: ticking shows you
 //    are interested in that player; the owning team sees your name.
 // The header of the tick column says which one it is.
 function renderTradeBlock() {
   if (!LEAGUE_DATA) return;
-  // The view toggle, for the manager only: act as your team, or as
-  // the league manager who can edit any team's block.
-  var viewHere = document.getElementById('tradeblock-view-here');
-  if (viewHere) {
-    viewHere.innerHTML = '';
-    if (isManager()) {
-      var vl = document.createElement('span');
-      vl.textContent = 'Viewing as: ';
-      viewHere.appendChild(vl);
-      var myBtn = document.createElement('button');
-      myBtn.textContent = 'My team';
-      myBtn.className = TRADEBLOCK_VIEW === 'team' ? 'active' : '';
-      myBtn.onclick = function () { setTradeBlockView('team'); };
-      viewHere.appendChild(myBtn);
-      var mgrBtn = document.createElement('button');
-      mgrBtn.textContent = 'League Manager';
-      mgrBtn.className = TRADEBLOCK_VIEW === 'manager' ? 'active' : '';
-      mgrBtn.onclick = function () { setTradeBlockView('manager'); };
-      viewHere.appendChild(mgrBtn);
-      if (tradeBlockManagerView()) {
-        var vm = document.createElement('p');
-        vm.className = 'tradeblock-note';
-        vm.textContent = 'League Manager view — you can edit any team\'s block.';
-        viewHere.appendChild(vm);
-      }
-    }
-  }
   var holder = document.getElementById('tradeblock-panes-here');
   if (!holder) return;
   holder.innerHTML = '';
@@ -2885,7 +2849,7 @@ function renderTradeBlock() {
     pane.appendChild(h);
     var editable = canEditTradeBlock(team.id);
     var interest = canExpressInterest(team.id);
-    if (editable && claimedTeamId() === team.id && !tradeBlockManagerView()) {
+    if (editable && claimedTeamId() === team.id) {
       var note = document.createElement('p');
       note.className = 'tradeblock-note';
       note.textContent = 'This is your block — tick a player to put them on it.';
