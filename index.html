@@ -203,8 +203,15 @@
      on the right, on the same line. */
   .top-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
   #league-here { flex: 1 1 300px; min-width: 0; }
-  /* League comparison table in the top row. */
-  table.compare { width: 100%; }
+  /* League comparison table in the top row. It sizes to its
+     columns and sits centered. */
+  #league-here h3 { text-align: center; }
+  table.compare { width: auto; margin: 0 auto; }
+  /* Conditional formatting for the position +/- in the top grid:
+     green and bold when above the league average, red and bold
+     when below — same as the Diff column and the old finder grid. */
+  table.compare td.surplus { color: #1a7a1a; font-weight: bold; }
+  table.compare td.deficit { color: #c62828; font-weight: bold; }
   #team-picker { font-size: 15px; padding: 6px; margin: 4px 0 12px; max-width: 100%; }
   .team-summary { margin: 4px 0 12px; line-height: 1.6; }
   .team-summary b { color: #1a5c2a; }
@@ -356,7 +363,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Top grid merged</p>
+<p class="version">Version Dec 9 — Top grid centered, +/- colored</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
