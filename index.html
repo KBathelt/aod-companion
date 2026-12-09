@@ -17,6 +17,8 @@
   /* The "I am" picker in the ribbon, right of the league name. */
   .ribbon-claim { color: #fff; font-size: 14px; margin-left: 14px; }
   .ribbon-claim select { font-size: 14px; padding: 3px; }
+  /* The Day/Night switch, at the far right of the ribbon. */
+  .ribbon-theme { margin-left: auto; font-size: 14px; padding: 4px 12px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 4px; cursor: pointer; }
   h2 { font-size: 17px; margin: 0 0 6px; color: #1a5c2a; }
   .sub { color: #555; margin-bottom: 16px; }
   /* Tabs */
@@ -93,7 +95,9 @@
      draft picks, each with a tick box. Rounds 1 and 2 are for keepers
      and can't be traded, so only Rounds 3-15 are offered. */
   .trade-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
-  .trade-panel { flex: 1 1 400px; min-width: 0; }
+  /* One big box around each team, so it is clear where Team A
+     ends and Team B starts. */
+  .trade-panel { flex: 1 1 400px; min-width: 0; border: 2px solid #1a5c2a; border-radius: 6px; padding: 12px; }
   .trade-panel h3 { font-size: 15px; margin: 14px 0 6px; color: #1a5c2a; }
   /* The trade boxes: a grid of Trade Block-style boxes, no
      scrolling. Each box is a label, so tapping anywhere on it
@@ -108,11 +112,11 @@
      at the 5-and-5 limit fades. */
   .tradeblock-box.trade-box:has(input:checked) { background: #e8f5e9; }
   .tradeblock-box.trade-box:has(input:disabled) { opacity: 0.55; }
-  /* The players sit in five position columns: QB, RB, WR, TE, and
-     D/ST + K + P stacked in one column. */
-  .trade-list.trade-pos-cols { display: flex; gap: 12px; align-items: flex-start; }
-  .trade-pos-col { display: flex; flex-direction: column; gap: 8px; width: 122px; flex: 0 0 auto; }
-  .trade-pos-head { font-size: 12px; font-weight: bold; color: #1a5c2a; text-align: center; }
+  /* The two columns in a team panel: Players on the left,
+     Future Draft Picks on the right. The boxes in each column
+     flow in a grid, wrapping to the next row. */
+  .trade-cols { display: flex; gap: 20px; align-items: flex-start; }
+  .trade-col { flex: 1 1 0; min-width: 0; }
   .trade-count { color: #555; font-size: 13px; margin: 6px 0 0; }
   /* The Trade Summary at the top of the Trades subtab: one row
      per side, each side's ticked players and picks as boxes in a
@@ -120,12 +124,24 @@
   .trade-summary { margin-bottom: 16px; }
   .trade-summary h3 { font-size: 15px; margin: 0 0 8px; color: #1a5c2a; }
   /* One grid for both rows: the label column is as wide as the
-     longest team name, so the first box on each side lines up. */
-  #trade-summary-here { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
+     longest team name, so the first box on each side lines up;
+     the boxes sit in a five-wide grid, and the trade impact sits
+     to the right of them. */
+  #trade-summary-here { display: grid; grid-template-columns: auto auto 1fr; gap: 12px 16px; align-items: start; }
   .trade-summary-label { font-weight: bold; font-size: 13px; white-space: nowrap; }
-  .trade-summary-boxes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .trade-summary-boxes { display: grid; grid-template-columns: repeat(5, 122px); gap: 8px; }
   .trade-summary-boxes .tradeblock-box { width: 122px; flex: 0 0 auto; }
   .trade-summary-none { color: #888; font-style: italic; font-size: 13px; }
+  /* The trade impact, right of the boxes: how the trade changes
+     each team's Starters and Depth points per game and their
+     draft pick count. One row per measure: label, before -> after,
+     and the change (+ green, - red). */
+  .trade-impact { display: grid; grid-template-columns: auto auto auto; gap: 2px 10px; font-size: 13px; align-items: center; }
+  .trade-impact-label { font-weight: bold; }
+  .trade-impact .up { color: #1a7a1a; font-weight: bold; }
+  .trade-impact .down { color: #c62828; font-weight: bold; }
+  body.night .trade-impact .up { color: #7ec850; }
+  body.night .trade-impact .down { color: #ef5350; }
   .trade-actions { margin-top: 16px; }
   .trade-actions button { font-size: 15px; padding: 8px 18px; background: #1a5c2a; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
   #trade-status { margin-left: 12px; color: #555; }
@@ -294,7 +310,41 @@
   /* Champions: the team name sits above the manager, in parens and smaller. */
   .hist-team { font-size: 12px; color: #555; }
   #h2h-picker { font-size: 15px; padding: 6px; margin: 4px 0 12px; max-width: 100%; }
-  /* Team claim: a small row under the subtitle. */
+  /* Night mode: a darker page for nighttime viewing. Turned on
+     with the Day/Night switch in the ribbon; the choice is saved
+     in the browser so it stays on the next visit. */
+  body.night { background: #1c1f1c; color: #e6e6e6; }
+  body.night h2, body.night .bracket-round h3, body.night .trade-panel h3,
+  body.night .trade-summary h3, body.night #auction-nominate-here h3,
+  body.night .auction-pane h3,
+  body.night .clinch, body.night .tradeblock-head { color: #7ec850; }
+  body.night .sub, body.night .legend, body.night #status,
+  body.night .bracket-note, body.night .draft-order-note,
+  body.night .draft-note, body.night .finder-note, body.night .trade-count,
+  body.night .trade-give, body.night #trade-status, body.night #auction-status,
+  body.night .auction-pane .auction-sub, body.night .auction-pane .auction-msg,
+  body.night .trade-summary-none, body.night .trade-list .empty,
+  body.night .version, body.night .auction-pane.empty, body.night .hist-team,
+  body.night .tradeblock-wants .want-label, body.night .tradeblock-wants .want-none { color: #aaa; }
+  body.night table { background: #262b26; }
+  body.night th, body.night td { border-color: #4a4f4a; }
+  body.night .tab-btn, body.night .draft-toggle button { background: #262b26; color: #7ec850; border-color: #4a7a4a; }
+  body.night .bracket-game { background: #262b26; border-color: #4a4f4a; }
+  body.night .bracket-team + .bracket-team { border-top-color: #3a3f3a; }
+  body.night .bracket-team.tbd, body.night .bracket-team .seed { color: #999; }
+  body.night .trade-panel { border-color: #4a7a4a; }
+  body.night .tradeblock-box { background: #262b26; }
+  body.night .tradeblock-box.on-block { background: #5a4a1a; }
+  body.night .tradeblock-box.has-interest { background: #5a2a35; }
+  body.night .tradeblock-box.trade-box:has(input:checked) { background: #2e4a2e; }
+  body.night .tradeblock-wants button.want-chip { background: #262b26; color: #e6e6e6; border-color: #777; }
+  body.night .tradeblock-wants span.want-chip { background: #2e4a2e; }
+  body.night .tradeblock-head, body.night .tradeblock-wants.tb-col1 { background: #1c1f1c; box-shadow: 0 8px 0 #1c1f1c; }
+  body.night .trade-done, body.night .auction-pane, body.night #auction-nominate-here { background: #262b26; border-color: #4a4f4a; }
+  body.night select, body.night input { background: #262b26; color: #e6e6e6; border-color: #555; }
+  body.night table.finder-grid td.surplus, body.night table.compare td.surplus { color: #7ec850; }
+  body.night table.finder-grid td.deficit, body.night table.compare td.deficit { color: #ef5350; }
+  body.night .inj, body.night .auction-pane .auction-clock.live, body.night .auction-pane .auction-phase.live { color: #ef5350; }
 </style>
 <!-- Firebase (shared trades): the compat SDK loads from Google's CDN
      so this plain HTML file needs no install and no build step. -->
@@ -308,6 +358,7 @@
 <span class="ribbon-claim">I am:
 <select id="claim-picker" onchange="onClaimChange()"><option value="">— Pick your team —</option></select>
 </span>
+<button class="ribbon-theme" id="theme-toggle" onclick="toggleTheme()" title="Switch to night mode">Night</button>
 </div>
 <div class="tabs">
   <button class="tab-btn active" id="btn-standings" onclick="showTab('standings')">Standings</button>
@@ -363,19 +414,31 @@
     <div class="trade-panel">
       <label for="trade-team-a"><strong>Team A:</strong></label>
       <select id="trade-team-a" onchange="onTradeTeamChange('a')"></select>
-      <h3>Players</h3>
-      <div class="trade-list trade-pos-cols" id="trade-players-a"></div>
-      <h3>2027 Draft Picks</h3>
-      <div class="trade-list trade-pos-cols" id="trade-picks-a"></div>
+      <div class="trade-cols">
+        <div class="trade-col">
+          <h3>Players</h3>
+          <div class="trade-list" id="trade-players-a"></div>
+        </div>
+        <div class="trade-col">
+          <h3>Future Draft Picks</h3>
+          <div class="trade-list" id="trade-picks-a"></div>
+        </div>
+      </div>
       <p class="trade-count" id="trade-count-a"></p>
     </div>
     <div class="trade-panel">
       <label for="trade-team-b"><strong>Team B:</strong></label>
       <select id="trade-team-b" onchange="onTradeTeamChange('b')"></select>
-      <h3>Players</h3>
-      <div class="trade-list trade-pos-cols" id="trade-players-b"></div>
-      <h3>2027 Draft Picks</h3>
-      <div class="trade-list trade-pos-cols" id="trade-picks-b"></div>
+      <div class="trade-cols">
+        <div class="trade-col">
+          <h3>Players</h3>
+          <div class="trade-list" id="trade-players-b"></div>
+        </div>
+        <div class="trade-col">
+          <h3>Future Draft Picks</h3>
+          <div class="trade-list" id="trade-picks-b"></div>
+        </div>
+      </div>
       <p class="trade-count" id="trade-count-b"></p>
     </div>
   </div>
@@ -421,9 +484,29 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Transactions subtab</p>
+<p class="version">Version Dec 9 — Pick slot value in impact</p>
 
 <script>
+// Day / Night: the switch in the ribbon. The choice is saved in
+// the browser so it stays on the next visit. This runs first, so
+// a saved night choice applies before the page draws.
+function applyTheme(mode) {
+  // document.body is missing in the test mock, so guard it; in a
+  // real browser it is always there.
+  if (document.body) document.body.classList.toggle('night', mode === 'night');
+  var btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.textContent = mode === 'night' ? 'Day' : 'Night';
+    btn.title = mode === 'night' ? 'Switch to day mode' : 'Switch to night mode';
+  }
+  try { localStorage.setItem('aod-theme', mode); } catch (e) {}
+}
+function toggleTheme() {
+  var isNight = document.body ? document.body.classList.contains('night') : false;
+  applyTheme(isNight ? 'day' : 'night');
+}
+try { applyTheme(localStorage.getItem('aod-theme') || 'day'); } catch (e) { applyTheme('day'); }
+
 // The league's ESPN address. The number 1110186 is the league ID,
 // and 2026 is the season. "view=mTeam" asks ESPN for the teams and
 // their records; "view=mSettings" asks for the division names and
@@ -1863,25 +1946,166 @@ function summaryPickBox(round, from, team) {
   return box;
 }
 
+// A team's skill players (QB, RB, WR, TE) for trade impact:
+// each with id, position and per-game average.
+function teamSkillPlayers(team) {
+  var out = [];
+  (team.roster && team.roster.entries || []).forEach(function (e) {
+    var p = e.playerPoolEntry && e.playerPoolEntry.player;
+    if (!p) return;
+    var pos = POS_NAME[p.defaultPositionId] || '';
+    if (pos !== 'QB' && pos !== 'RB' && pos !== 'WR' && pos !== 'TE') return;
+    var pts = seasonPoints(p);
+    out.push({ id: p.id, pos: pos, avg: pts.avg });
+  });
+  return out;
+}
+
+// The 7 skill starters for a list of players, by the league
+// lineup: QB1, RB1, WR1, WR2, TE1, the better of RB2 and WR3
+// (the RB/WR spot), and the best remaining RB, WR or TE (Flex).
+// The rest are depth.
+function tradeStartersAndDepth(players) {
+  var byPos = { QB: [], RB: [], WR: [], TE: [] };
+  players.forEach(function (p) {
+    if (byPos[p.pos]) byPos[p.pos].push(p);
+  });
+  ['QB', 'RB', 'WR', 'TE'].forEach(function (pos) {
+    byPos[pos].sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); });
+  });
+  var used = {};
+  var starters = [];
+  function take(pos, idx) {
+    var p = byPos[pos] && byPos[pos][idx];
+    if (p && !used[p.id]) { used[p.id] = true; return p; }
+    return null;
+  }
+  var s;
+  s = take('QB', 0); if (s) starters.push(s);
+  s = take('RB', 0); if (s) starters.push(s);
+  s = take('WR', 0); if (s) starters.push(s);
+  s = take('WR', 1); if (s) starters.push(s);
+  s = take('TE', 0); if (s) starters.push(s);
+  // RB/WR spot: the better of the 2nd RB and the 3rd WR.
+  var rb2 = byPos.RB[1], wr3 = byPos.WR[2];
+  var rbwr = null;
+  if (rb2 && wr3) rbwr = (rb2.avg || 0) >= (wr3.avg || 0) ? rb2 : wr3;
+  else rbwr = rb2 || wr3;
+  if (rbwr && !used[rbwr.id]) { used[rbwr.id] = true; starters.push(rbwr); }
+  // Flex: the best remaining RB, WR or TE.
+  var pool = [];
+  ['RB', 'WR', 'TE'].forEach(function (pos) {
+    byPos[pos].forEach(function (p) { if (!used[p.id]) pool.push(p); });
+  });
+  pool.sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); });
+  if (pool[0]) { used[pool[0].id] = true; starters.push(pool[0]); }
+  var depth = players.filter(function (p) { return !used[p.id]; });
+  return { starters: starters, depth: depth };
+}
+
+// How many tradable (Rounds 3-15) 2027 picks a team holds.
+function tradablePickCount(teamId) {
+  if (!DRAFT_CAPITAL_2027) DRAFT_CAPITAL_2027 = buildDraftCapital(LEAGUE_DATA.teams || []);
+  return (DRAFT_CAPITAL_2027[teamId] || []).filter(function (p) { return p.round >= 3; }).length;
+}
+
+// The pick numbers (slots) in a selection, e.g. ['3:6'] -> [30].
+function pickSlotNumbers(sel) {
+  var out = [];
+  sel.picks.forEach(function (pkVal) {
+    var parts = String(pkVal).split(':');
+    var num = pickNumber(Number(parts[0]), DRAFT_SLOT_2027[Number(parts[1])]);
+    if (num != null) out.push(num);
+  });
+  return out;
+}
+
+// The trade impact on one team: Starters and Depth points per
+// game and draft picks, before and after the trade.
+// givePlayerIds are the players this team gives away;
+// receivePlayers are the players it gets (each with id, pos,
+// avg). givePickNums / receivePickNums are the pick numbers
+// (slots) moving each way. The pick change is the slot value
+// gained or lost: the picks given minus the picks received, so
+// trading a #77 slot for a #81 reads -4.
+function tradeImpact(team, givePlayerIds, receivePlayers, givePickNums, receivePickNums) {
+  var before = teamSkillPlayers(team);
+  function total(list) {
+    var s = 0;
+    list.forEach(function (p) { s += (p.avg != null ? p.avg : 0); });
+    return s;
+  }
+  var b = tradeStartersAndDepth(before);
+  var after = before.filter(function (p) { return givePlayerIds.indexOf(p.id) === -1; });
+  receivePlayers.forEach(function (p) { after.push(p); });
+  var a = tradeStartersAndDepth(after);
+  var picksBefore = tradablePickCount(team.id);
+  function sumNums(nums) {
+    var s = 0;
+    nums.forEach(function (n) { s += n; });
+    return s;
+  }
+  return {
+    startersBefore: total(b.starters), startersAfter: total(a.starters),
+    depthBefore: total(b.depth), depthAfter: total(a.depth),
+    picksBefore: picksBefore, picksAfter: picksBefore - givePickNums.length + receivePickNums.length,
+    picksSlotChange: sumNums(givePickNums) - sumNums(receivePickNums)
+  };
+}
+
+// One row of the trade impact: label, before -> after, and the
+// change (+ green, - red). decimals is how many places to show.
+function impactRow(parent, label, before, after, decimals) {
+  var l = document.createElement('span');
+  l.className = 'trade-impact-label';
+  l.textContent = label;
+  parent.appendChild(l);
+  var v = document.createElement('span');
+  v.textContent = before.toFixed(decimals) + ' → ' + after.toFixed(decimals);
+  parent.appendChild(v);
+  var d = after - before;
+  var c = document.createElement('span');
+  c.textContent = (d > 0 ? '+' : '') + d.toFixed(decimals);
+  if (d > 0) c.className = 'up';
+  else if (d < 0) c.className = 'down';
+  parent.appendChild(c);
+}
+
 // The Trade Summary at the top of the Trades subtab: one row per
 // side, each side's ticked players and picks as boxes in a
-// horizontal row, like the Trade Block showcase. Rebuilt whenever
-// the selection changes.
+// five-wide grid, with the trade impact for that team to the
+// right. Rebuilt whenever the selection changes.
 function renderTradeSummary() {
   var here = document.getElementById('trade-summary-here');
   if (!here) return;
   here.innerHTML = '';
-  ['a', 'b'].forEach(function (side) {
+  function teamOf(side) {
     var picker = document.getElementById('trade-team-' + side);
     var teamId = picker ? Number(picker.value) : NaN;
-    var team = teamById(teamId);
-    var sel = selectedTradeItems(side);
-    // The label and the boxes go straight into the grid, so the
-    // label column is shared and the first box lines up on both
-    // rows.
+    return teamById(teamId);
+  }
+  var teamA = teamOf('a'), teamB = teamOf('b');
+  var selA = selectedTradeItems('a'), selB = selectedTradeItems('b');
+  // The players each side receives, for the impact math.
+  function receivedPlayers(fromTeam, sel) {
+    var out = [];
+    sel.players.forEach(function (pid) {
+      var pl = findPlayerInTeam(fromTeam, pid);
+      if (pl) out.push(pl);
+    });
+    return out;
+  }
+  var recvA = receivedPlayers(teamB, selB);
+  var recvB = receivedPlayers(teamA, selA);
+  var sides = [
+    { team: teamA, sel: selA, give: selA.players, receive: recvA, givePicks: pickSlotNumbers(selA), receivePicks: pickSlotNumbers(selB) },
+    { team: teamB, sel: selB, give: selB.players, receive: recvB, givePicks: pickSlotNumbers(selB), receivePicks: pickSlotNumbers(selA) }
+  ];
+  sides.forEach(function (s) {
+    var team = s.team, sel = s.sel;
     var label = document.createElement('span');
     label.className = 'trade-summary-label';
-    label.textContent = (team ? team.name : 'Team ' + side.toUpperCase()) + ' gives:';
+    label.textContent = (team ? team.name : 'Team') + ' gives:';
     here.appendChild(label);
     var boxes = document.createElement('div');
     boxes.className = 'trade-summary-boxes';
@@ -1900,6 +2124,30 @@ function renderTradeSummary() {
       boxes.appendChild(none);
     }
     here.appendChild(boxes);
+    var impact = document.createElement('div');
+    impact.className = 'trade-impact';
+    if (team) {
+      var imp = tradeImpact(team, s.give, s.receive, s.givePicks, s.receivePicks);
+      impactRow(impact, 'Starters PPG', imp.startersBefore, imp.startersAfter, 1);
+      impactRow(impact, 'Depth PPG', imp.depthBefore, imp.depthAfter, 1);
+      // Draft Picks shows the pick count before -> after, but the
+      // change is the slot value gained or lost (see tradeImpact).
+      var pl = document.createElement('span');
+      pl.className = 'trade-impact-label';
+      pl.textContent = 'Draft Picks';
+      impact.appendChild(pl);
+      var pv = document.createElement('span');
+      pv.textContent = imp.picksBefore + ' → ' + imp.picksAfter;
+      impact.appendChild(pv);
+      var pc = document.createElement('span');
+      pc.textContent = (imp.picksSlotChange > 0 ? '+' : '') + imp.picksSlotChange;
+      if (imp.picksSlotChange > 0) pc.className = 'up';
+      else if (imp.picksSlotChange < 0) pc.className = 'down';
+      impact.appendChild(pc);
+    } else {
+      impact.textContent = '—';
+    }
+    here.appendChild(impact);
   });
 }
 
@@ -1964,33 +2212,11 @@ function renderTradePanel(side) {
     none.textContent = 'No players on this roster.';
     playersHere.appendChild(none);
   }
-  // The players sit in five columns — QB, RB, WR, TE, and D/ST +
-  // K + P stacked in one column — best per-game average first
-  // within each position.
-  var byPos = {};
+  // One column of players: every position together, ordered by
+  // position, then best per-game average first within the
+  // position.
   players.forEach(function (pl) {
-    (byPos[pl.pos] = byPos[pl.pos] || []).push(pl);
-  });
-  var groups = [
-    { label: 'QB', positions: ['QB'] },
-    { label: 'RB', positions: ['RB'] },
-    { label: 'WR', positions: ['WR'] },
-    { label: 'TE', positions: ['TE'] },
-    { label: 'D/ST · K · P', positions: ['D/ST', 'K', 'P'] }
-  ];
-  groups.forEach(function (g) {
-    var col = document.createElement('div');
-    col.className = 'trade-pos-col';
-    var head = document.createElement('div');
-    head.className = 'trade-pos-head';
-    head.textContent = g.label;
-    col.appendChild(head);
-    g.positions.forEach(function (pos) {
-      (byPos[pos] || []).forEach(function (pl) {
-        col.appendChild(tradePlayerBox(pl, side));
-      });
-    });
-    playersHere.appendChild(col);
+    playersHere.appendChild(tradePlayerBox(pl, side));
   });
   if (!DRAFT_CAPITAL_2027) DRAFT_CAPITAL_2027 = buildDraftCapital(LEAGUE_DATA.teams || []);
   var picks = (DRAFT_CAPITAL_2027[team.id] || []).filter(function (p) { return p.round >= 3; });
@@ -2005,24 +2231,9 @@ function renderTradePanel(side) {
     noneP.textContent = 'No tradable picks (Rounds 3-15).';
     picksHere.appendChild(noneP);
   }
-  // The picks sit in three columns — Early (Rounds 3-5), Mid
-  // (6-9), Late (10-15) — lowest round first within each group.
-  var pickGroups = [
-    { label: 'Early (3-5)', rounds: [3, 4, 5] },
-    { label: 'Mid (6-9)', rounds: [6, 7, 8, 9] },
-    { label: 'Late (10-15)', rounds: [10, 11, 12, 13, 14, 15] }
-  ];
-  pickGroups.forEach(function (g) {
-    var col = document.createElement('div');
-    col.className = 'trade-pos-col';
-    var head = document.createElement('div');
-    head.className = 'trade-pos-head';
-    head.textContent = g.label;
-    col.appendChild(head);
-    picks.forEach(function (pk) {
-      if (g.rounds.indexOf(pk.round) !== -1) col.appendChild(tradePickBox(pk, team, side));
-    });
-    picksHere.appendChild(col);
+  // One column of picks, lowest round first.
+  picks.forEach(function (pk) {
+    picksHere.appendChild(tradePickBox(pk, team, side));
   });
   updateTradeCounts(side);
 }
