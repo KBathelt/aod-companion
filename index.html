@@ -137,6 +137,11 @@
      short name with the square button bottom-right. The border
      colour is the position: QB red, RB green, WR blue,
      TE orange, D/ST brown, K purple, P powder blue. */
+  /* The example box at the top of the Trade Block: one player
+     who is on the block, same size as the boxes in the grid. */
+  #tradeblock-example-here { margin-bottom: 10px; }
+  #tradeblock-example-here .tradeblock-box { width: 140px; }
+  .tradeblock-empty-note { color: #999; font-size: 12px; }
   .tradeblock-all { display: grid; grid-template-columns: repeat(14, 140px); gap: 8px 12px; overflow: auto; max-height: 600px; padding-bottom: 8px; align-items: start; }
   /* Team name headers stick to the top of the grid as you scroll
      down through the players. A sticky grid item can only move
@@ -347,7 +352,7 @@
   <div id="manager-claims-here"></div>
   </div>
   <div id="trade-block-here" style="display:none">
-    <p class="sub">Every team's trade block: the players a team is willing to move, and what it is looking to get back. Pick your team at the top of the page to edit your own block — tick a player to put them on the block, and tick what you are looking for. You can also tick a player on another team's block to show you are interested in them. Blocks are shared, so every manager sees the same ones.</p>
+    <div id="tradeblock-example-here"></div>
     <div class="tradeblock-all" id="tradeblock-panes-here"></div>
   </div>
   <div id="trade-auctions-here" style="display:none">
@@ -379,7 +384,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Trade Block: smaller boxes, sticky headers</p>
+<p class="version">Version Dec 9 — Trade Block: example box on top</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2924,6 +2929,9 @@ function renderTradeBlock() {
     });
   }
   var posOrder = ['QB', 'RB', 'WR', 'TE', 'K', 'P', 'D/ST'];
+  // The first player found on any block, in the same order as
+  // the grid — this is the example box shown at the top.
+  var examplePlayer = null;
   // One shared grid, not one column per team: every team's header
   // sits in row 1, its "Looking for" in row 2, and its player
   // boxes in rows 3, 4, 5... so the boxes line up on the same row
@@ -3000,6 +3008,7 @@ function renderTradeBlock() {
     // button bottom-right. The border colour is the position.
     players.forEach(function (pl, rowIdx) {
       var onBlock = block.available.indexOf(pl.id) !== -1;
+      if (!examplePlayer && onBlock) examplePlayer = pl;
       var box = document.createElement('div');
       box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '') + (col === 1 ? ' tb-col1' : '');
       box.style.gridColumn = col;
@@ -3052,6 +3061,40 @@ function renderTradeBlock() {
       holder.appendChild(box);
     });
   });
+  // The example box at the top: the first player found on a
+  // block, in the same size and style as the boxes in the grid
+  // (same classes, same two lines), with the on-block background.
+  // It has no buttons — it is a showcase, and the same player
+  // already has a working box in the grid below. When nobody has
+  // put a player on the block yet, it shows a short note instead.
+  var exHolder = document.getElementById('tradeblock-example-here');
+  if (exHolder) {
+    exHolder.innerHTML = '';
+    if (examplePlayer) {
+      var exBox = document.createElement('div');
+      exBox.className = 'tradeblock-box pos-' + (examplePlayer.pos === 'D/ST' ? 'DST' : examplePlayer.pos) + ' on-block';
+      var exLine1 = document.createElement('div');
+      exLine1.className = 'tb-line';
+      var exPos = document.createElement('span');
+      exPos.className = 'tb-pos';
+      exPos.textContent = examplePlayer.pos + (examplePlayer.nfl ? ' - ' + examplePlayer.nfl : '');
+      exLine1.appendChild(exPos);
+      exBox.appendChild(exLine1);
+      var exLine2 = document.createElement('div');
+      exLine2.className = 'tb-line';
+      var exName = document.createElement('span');
+      exName.className = 'tb-name';
+      exName.textContent = shortName(examplePlayer.name);
+      exLine2.appendChild(exName);
+      exBox.appendChild(exLine2);
+      exHolder.appendChild(exBox);
+    } else {
+      var exNote = document.createElement('span');
+      exNote.className = 'tradeblock-empty-note';
+      exNote.textContent = 'No players on the block yet.';
+      exHolder.appendChild(exNote);
+    }
+  }
 }
 
 // Draw the picked team's breakdown in the left pane: a short
