@@ -137,15 +137,31 @@
      short name with the square button bottom-right. The border
      colour is the position: QB red, RB green, WR blue,
      TE orange, D/ST brown, K purple, P powder blue. */
-  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 150px); gap: 8px 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
-  .tradeblock-head { font-size: 15px; margin: 0; color: #1a5c2a; }
+  .tradeblock-all { display: grid; grid-template-columns: repeat(14, 140px); gap: 8px 12px; overflow: auto; max-height: 600px; padding-bottom: 8px; align-items: start; }
+  /* Team name headers stick to the top of the grid as you scroll
+     down through the players. A sticky grid item can only move
+     inside its own grid area, so each header's area spans all
+     rows (grid-row 1 / -1) — it still sits at the top, but now it
+     has the whole grid height to travel down. The page-colour
+     background and the shadow below hide the "Looking for" row
+     as it slides under. */
+  .tradeblock-head { font-size: 15px; margin: 0; color: #1a5c2a; position: sticky; top: 0; z-index: 3; background: #f4f4f4; box-shadow: 0 8px 0 #f4f4f4; grid-row: 1 / -1 !important; align-self: start; }
+  .tradeblock-head.tb-col1 { z-index: 4; }
+  /* The leftmost column (your team, when claimed) sticks to the
+     left as you scroll sideways. Same trick: each item's area
+     spans all columns (grid-column 1 / -1) so it has the whole
+     grid width to travel across, and it stays 140px wide, lined
+     up at the left. */
+  .tb-col1 { position: sticky; left: 0; z-index: 2; grid-column: 1 / -1 !important; justify-self: start; width: 140px; }
+  .tradeblock-box.tb-col1 { width: 140px; }
+  .tradeblock-wants.tb-col1 { background: #f4f4f4; }
   .tradeblock-wants { font-size: 12px; min-height: 20px; }
   .tradeblock-wants .want-label { color: #777; font-size: 11px; display: block; margin-bottom: 2px; }
   .tradeblock-wants button.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #999; border-radius: 10px; cursor: pointer; background: #fff; font-size: 12px; line-height: 1.5; }
   .tradeblock-wants button.want-chip.on { background: #1a5c2a; color: #fff; border-color: #1a5c2a; }
   .tradeblock-wants span.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #1a5c2a; border-radius: 10px; background: #e8f5e9; font-size: 12px; line-height: 1.5; }
   .tradeblock-wants .want-none { color: #999; }
-  .tradeblock-box { width: 100%; border: 2px solid #999; border-radius: 6px; padding: 5px 7px; font-size: 13px; line-height: 1.35; background: #fff; box-sizing: border-box; }
+  .tradeblock-box { width: 100%; border: 2px solid #999; border-radius: 6px; padding: 3px 5px; font-size: 11px; line-height: 1.35; background: #fff; box-sizing: border-box; }
   .tradeblock-box.pos-QB { border-color: #c62828; }
   .tradeblock-box.pos-RB { border-color: #2e7d32; }
   .tradeblock-box.pos-WR { border-color: #1565c0; }
@@ -157,13 +173,13 @@
   .tradeblock-box .tb-line { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
   .tradeblock-box .tb-pos { font-weight: bold; white-space: nowrap; }
   .tradeblock-box .tb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tradeblock-box .tb-interest { font-size: 11px; color: #1a5c2a; margin-top: 2px; }
+  .tradeblock-box .tb-interest { font-size: 10px; color: #1a5c2a; margin-top: 2px; }
   .tradeblock-box button.tb-btn { background: none; border: none; padding: 0; margin: 0; cursor: pointer; flex: 0 0 auto; line-height: 0; }
   .tradeblock-box button.tb-btn:disabled { cursor: default; opacity: 0.35; }
   .tradeblock-box button.tb-btn svg { display: block; }
   .tradeblock-box button.tb-btn.tb-heart svg path { fill: none; stroke: #999; stroke-width: 2; }
   .tradeblock-box button.tb-btn.tb-heart.on svg path { fill: #e53935; stroke: #e53935; }
-  .tradeblock-box button.tb-btn.tb-square { width: 16px; height: 16px; border: 2px solid #999; border-radius: 2px; }
+  .tradeblock-box button.tb-btn.tb-square { width: 13px; height: 13px; border: 2px solid #999; border-radius: 2px; }
   .tradeblock-box button.tb-btn.tb-square.on { background: #1a5c2a; border-color: #1a5c2a; }
   /* Who is interested in a player, under the name. */
   .auction-pane .auction-bid-form button { font-size: 13px; padding: 5px 12px; background: #1a5c2a; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
@@ -363,7 +379,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Top grid centered, +/- colored</p>
+<p class="version">Version Dec 9 — Trade Block: smaller boxes, sticky headers</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2917,7 +2933,7 @@ function renderTradeBlock() {
     var col = colIdx + 1;
     var block = tradeBlockFor(team.id);
     var h = document.createElement('h3');
-    h.className = 'tradeblock-head';
+    h.className = 'tradeblock-head' + (col === 1 ? ' tb-col1' : '');
     h.style.gridColumn = col;
     h.style.gridRow = 1;
     h.textContent = team.name || team.nickname || ('Team ' + team.id);
@@ -2928,7 +2944,7 @@ function renderTradeBlock() {
     // for. Editable teams get tap-to-toggle chips; everyone else
     // sees only the wants the team has listed.
     var wants = document.createElement('div');
-    wants.className = 'tradeblock-wants';
+    wants.className = 'tradeblock-wants' + (col === 1 ? ' tb-col1' : '');
     wants.style.gridColumn = col;
     wants.style.gridRow = 2;
     var wl = document.createElement('span');
@@ -2985,7 +3001,7 @@ function renderTradeBlock() {
     players.forEach(function (pl, rowIdx) {
       var onBlock = block.available.indexOf(pl.id) !== -1;
       var box = document.createElement('div');
-      box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '');
+      box.className = 'tradeblock-box pos-' + (pl.pos === 'D/ST' ? 'DST' : pl.pos) + (onBlock ? ' on-block' : '') + (col === 1 ? ' tb-col1' : '');
       box.style.gridColumn = col;
       box.style.gridRow = 3 + rowIdx;
       var line1 = document.createElement('div');
@@ -3000,7 +3016,7 @@ function renderTradeBlock() {
         var heart = document.createElement('button');
         heart.className = 'tb-btn tb-heart' + (amInterested(block, pl.id) ? ' on' : '');
         heart.title = amInterested(block, pl.id) ? 'You are interested — click to take it off' : 'Show interest in this player';
-        heart.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+        heart.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
         heart.onclick = (function (tid, pid) {
           return function () { onTradeBlockInterestChange(tid, pid, !amInterested(tradeBlockFor(tid), pid)); };
         })(team.id, pl.id);
