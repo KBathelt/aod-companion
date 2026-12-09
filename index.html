@@ -140,7 +140,6 @@
   .tradeblock-all { display: grid; grid-template-columns: repeat(14, 150px); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
   .tradeblock-col { min-width: 0; }
   .tradeblock-col h3 { font-size: 15px; margin: 0 0 6px; color: #1a5c2a; }
-  .tradeblock-col .tradeblock-note { color: #555; font-size: 12px; margin: 0 0 6px; }
   .tradeblock-wants { font-size: 12px; margin-bottom: 8px; min-height: 20px; }
   .tradeblock-wants .want-label { color: #777; font-size: 11px; display: block; margin-bottom: 2px; }
   .tradeblock-wants button.want-chip { display: inline-block; margin: 0 3px 3px 0; padding: 1px 7px; border: 1px solid #999; border-radius: 10px; cursor: pointer; background: #fff; font-size: 12px; line-height: 1.5; }
@@ -359,7 +358,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Trade Block big grid</p>
+<p class="version">Version Dec 9 — Finder Block marks</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -2900,17 +2899,6 @@ function renderTradeBlock() {
     col.appendChild(h);
     var editable = canEditTradeBlock(team.id);
     var interest = canExpressInterest(team.id);
-    if (editable && claimedTeamId() === team.id) {
-      var note = document.createElement('p');
-      note.className = 'tradeblock-note';
-      note.textContent = 'Your team — tap a square to put a player on the block.';
-      col.appendChild(note);
-    } else if (interest) {
-      var inote = document.createElement('p');
-      inote.className = 'tradeblock-note';
-      inote.textContent = 'Tap a heart to show interest.';
-      col.appendChild(inote);
-    }
     // Second row under the team name: what this team is looking
     // for. Editable teams get tap-to-toggle chips; everyone else
     // sees only the wants the team has listed.
@@ -3589,7 +3577,7 @@ function upgradeTargets(selectedTeam) {
         if (pl.avg == null) return;
         if (pl.avg <= w.avg) return; // not better than the weakest starter
         targets.push({
-          name: pl.name, pos: pos, avg: pl.avg, team: other,
+          id: pl.id, name: pl.name, pos: pos, avg: pl.avg, team: other,
           slot: pos + (idx + 1), upgrade: pl.avg - w.avg,
           mineName: w.name, mineAvg: w.avg
         });
@@ -3616,12 +3604,32 @@ function myTradeableDepth(selectedTeam) {
       if (idx === 0) return; // the best — not depth
       if (pl.avg == null || b == null) return;
       if (pl.avg > b) {
-        out.push({ name: pl.name, pos: pos, avg: pl.avg, slot: pos + (idx + 1), bar: b });
+        out.push({ id: pl.id, name: pl.name, pos: pos, avg: pl.avg, slot: pos + (idx + 1), bar: b });
       }
     });
   });
   out.sort(function (a, b) { return b.avg - a.avg; });
   return out;
+}
+
+// Marks for a player in the Trade Finder: a square if they are on
+// their own team's trade block, and a heart for interest. For
+// another team's player, the heart means the selected team is
+// interested in them; for the selected team's own player, the
+// heart names the teams that are interested.
+function tradeBlockMarks(ownerTeamId, playerId, viewerTeamId) {
+  var block = tradeBlockFor(ownerTeamId);
+  var parts = [];
+  if (block.available.indexOf(playerId) !== -1) parts.push('■ On block');
+  var who = interestedTeams(block, playerId);
+  if (ownerTeamId === viewerTeamId) {
+    if (who.length) parts.push('♥ ' + who.join(', '));
+  } else {
+    var viewer = teamById(viewerTeamId);
+    var viewerName = viewer ? (viewer.name || viewer.nickname || '') : '';
+    if (viewerName && who.indexOf(viewerName) !== -1) parts.push('♥');
+  }
+  return parts.join(' · ') || '—';
 }
 
 function renderTradeFinder(team, here) {
@@ -3701,7 +3709,7 @@ function renderTradeFinder(team, here) {
   var tt = document.createElement('table');
   tt.className = 'finder-grid';
   var th2 = document.createElement('tr');
-  ['Player', 'Pos', 'Per Game', 'Team', 'Their slot', 'Better by', ''].forEach(function (txt) {
+  ['Player', 'Pos', 'Per Game', 'Team', 'Their slot', 'Better by', 'Block', ''].forEach(function (txt) {
     var th = document.createElement('th');
     th.textContent = txt;
     th2.appendChild(th);
@@ -3712,7 +3720,7 @@ function renderTradeFinder(team, here) {
     byPos[pos].slice(0, 3).forEach(function (t) {
       anyTarget = true;
       var tr = document.createElement('tr');
-      var cells = [t.name, t.pos, t.avg.toFixed(1), t.team.name || '', t.slot, '+' + t.upgrade.toFixed(1)];
+      var cells = [t.name, t.pos, t.avg.toFixed(1), t.team.name || '', t.slot, '+' + t.upgrade.toFixed(1), tradeBlockMarks(t.team.id, t.id, team.id)];
       cells.forEach(function (txt) {
         var td = document.createElement('td');
         td.textContent = txt;
@@ -3752,7 +3760,7 @@ function renderTradeFinder(team, here) {
     var dt = document.createElement('table');
     dt.className = 'finder-grid';
     var dh = document.createElement('tr');
-    ['Player', 'Pos', 'Per Game', 'Their slot', 'League bar'].forEach(function (txt) {
+    ['Player', 'Pos', 'Per Game', 'Their slot', 'League bar', 'Block'].forEach(function (txt) {
       var th = document.createElement('th');
       th.textContent = txt;
       dh.appendChild(th);
@@ -3760,7 +3768,7 @@ function renderTradeFinder(team, here) {
     dt.appendChild(dh);
     depth.forEach(function (d) {
       var tr = document.createElement('tr');
-      [d.name, d.pos, d.avg.toFixed(1), d.slot, d.bar.toFixed(1)].forEach(function (txt) {
+      [d.name, d.pos, d.avg.toFixed(1), d.slot, d.bar.toFixed(1), tradeBlockMarks(team.id, d.id, team.id)].forEach(function (txt) {
         var td = document.createElement('td');
         td.textContent = txt;
         tr.appendChild(td);
@@ -3933,7 +3941,7 @@ function rankedPositionPoints(team) {
     var pos = POS_NAME[p.defaultPositionId] || '';
     if (byPos.hasOwnProperty(pos)) {
       var pts = seasonPoints(p);
-      byPos[pos].push({ name: p.fullName || '', total: pts.total || 0, avg: pts.avg });
+      byPos[pos].push({ id: p.id, name: p.fullName || '', total: pts.total || 0, avg: pts.avg });
     }
   });
   Object.keys(byPos).forEach(function (pos) {
