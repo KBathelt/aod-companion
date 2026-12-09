@@ -358,7 +358,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Finder Block marks</p>
+<p class="version">Version Dec 9 — Finder On the block tab</p>
 
 <script>
 // The league's ESPN address. The number 1110186 is the league ID,
@@ -3333,6 +3333,7 @@ var BREAKDOWN_RIGHT_TAB = 'draft';
 // Which position the Trade Finder is showing targets for:
 // 'All', 'QB', 'RB', 'WR' or 'TE'.
 var FINDER_POS_FILTER = 'All';
+var FINDER_VIEW = 'targets'; // 'targets' (upgrade targets) or 'block' (players on other teams' trade blocks)
 
 function showBreakdownRightTab(which, team) {
   BREAKDOWN_RIGHT_TAB = which;
@@ -3632,6 +3633,90 @@ function tradeBlockMarks(ownerTeamId, playerId, viewerTeamId) {
   return parts.join(' · ') || '—';
 }
 
+// Find one player on a team by id: name, position, per-game
+// average, and their slot (their rank at that position).
+function playerOnTeam(team, playerId) {
+  var ranked = rankedPositionPoints(team);
+  var found = null;
+  Object.keys(ranked).forEach(function (pos) {
+    ranked[pos].forEach(function (pl, idx) {
+      if (pl.id === playerId) found = { id: pl.id, name: pl.name, pos: pos, avg: pl.avg, slot: pos + (idx + 1) };
+    });
+  });
+  return found;
+}
+
+// Every player on another team's trade block (not the selected
+// team's own block), with their team and slot.
+function blockPlayers(selectedTeam) {
+  var out = [];
+  (LEAGUE_DATA.teams || []).forEach(function (other) {
+    if (other.id === selectedTeam.id) return;
+    var block = tradeBlockFor(other.id);
+    (block.available || []).forEach(function (pid) {
+      var pl = playerOnTeam(other, pid);
+      if (pl) out.push({ id: pl.id, name: pl.name, pos: pl.pos, avg: pl.avg, team: other, slot: pl.slot });
+    });
+  });
+  out.sort(function (a, b) { return (b.avg != null ? b.avg : 0) - (a.avg != null ? a.avg : 0); });
+  return out;
+}
+
+// The "On the block" view in the Trade Finder: every player on
+// another team's trade block (not the selected team's own), with
+// the position filter applied. Each row shows the player, their
+// position, per-game average, owning team, their slot on that
+// team, whether the selected team has shown interest, and a Trade
+// button to jump to Trade Central with that team.
+function renderBlockPlayers(team, here) {
+  var players = blockPlayers(team);
+  var list = players;
+  if (FINDER_POS_FILTER !== 'All') {
+    list = players.filter(function (p) { return p.pos === FINDER_POS_FILTER; });
+  }
+  if (!list.length) {
+    var none = document.createElement('p');
+    none.className = 'finder-note';
+    none.textContent = 'Nobody on another team has a player on the trade block right now.';
+    here.appendChild(none);
+    return;
+  }
+  var bt = document.createElement('table');
+  bt.className = 'finder-grid';
+  var bh = document.createElement('tr');
+  ['Player', 'Pos', 'Per Game', 'Team', 'Their slot', 'Interest', ''].forEach(function (txt) {
+    var th = document.createElement('th');
+    th.textContent = txt;
+    bh.appendChild(th);
+  });
+  bt.appendChild(bh);
+  list.forEach(function (p) {
+    var tr = document.createElement('tr');
+    // Interest from the selected team's point of view, not the
+    // claimed team's — the finder shows this team's breakdown.
+    var viewerName = team.name || team.nickname || '';
+    var who = interestedTeams(tradeBlockFor(p.team.id), p.id);
+    var interested = viewerName && who.indexOf(viewerName) !== -1;
+    var cells = [p.name, p.pos, p.avg != null ? p.avg.toFixed(1) : '—', p.team.name || '', p.slot, interested ? '♥' : '—'];
+    cells.forEach(function (txt) {
+      var td = document.createElement('td');
+      td.textContent = txt;
+      tr.appendChild(td);
+    });
+    var btnCell = document.createElement('td');
+    var btn = document.createElement('button');
+    btn.className = 'finder-trade-btn';
+    btn.textContent = 'Trade';
+    btn.onclick = (function (partnerId) {
+      return function () { openTradeWith(team.id, partnerId); };
+    })(p.team.id);
+    btnCell.appendChild(btn);
+    tr.appendChild(btnCell);
+    bt.appendChild(tr);
+  });
+  here.appendChild(bt);
+}
+
 function renderTradeFinder(team, here) {
   var h = document.createElement('h3');
   h.textContent = 'Trade Finder';
@@ -3704,7 +3789,25 @@ function renderTradeFinder(team, here) {
     b.onclick = function () { FINDER_POS_FILTER = pos; renderDraft(team); };
     filterRow.appendChild(b);
   });
+  // A tab next to the position filter: every player on another
+  // team's trade block (not your own team's). The position filter
+  // still applies, so you can narrow it to one position.
+  var blockBtn = document.createElement('button');
+  blockBtn.textContent = 'On the block';
+  blockBtn.className = FINDER_VIEW === 'block' ? 'active' : '';
+  blockBtn.onclick = function () {
+    if (FINDER_VIEW === 'block') { FINDER_VIEW = 'targets'; }
+    else { FINDER_VIEW = 'block'; }
+    FINDER_POS_FILTER = 'All';
+    renderDraft(team);
+  };
+  filterRow.appendChild(blockBtn);
   here.appendChild(filterRow);
+  if (FINDER_VIEW === 'block') {
+    // The block view replaces the upgrade-targets grid; the
+    // depth grid below still renders.
+    renderBlockPlayers(team, here);
+  } else {
   var anyTarget = false;
   var tt = document.createElement('table');
   tt.className = 'finder-grid';
@@ -3745,6 +3848,7 @@ function renderTradeFinder(team, here) {
     here.appendChild(none);
   } else {
     here.appendChild(tt);
+  }
   }
   // Your depth to offer grid.
   var depth = myTradeableDepth(team);
