@@ -17,6 +17,10 @@
   /* The "I am" picker in the ribbon, right of the league name. */
   .ribbon-claim { color: #fff; font-size: 14px; margin-left: 14px; }
   .ribbon-claim select { font-size: 14px; padding: 3px; }
+  /* My Team: the lineup tables. */
+  table.myteam-table { width: auto; margin-bottom: 16px; }
+  table.myteam-table th, table.myteam-table td { padding: 4px 10px; }
+  table.myteam-table td select { font-size: 13px; padding: 2px; }
   /* The Day/Night switch, at the far right of the ribbon. */
   .ribbon-theme { margin-left: auto; font-size: 14px; padding: 4px 12px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 4px; cursor: pointer; }
   h2 { font-size: 17px; margin: 0 0 6px; color: #1a5c2a; }
@@ -363,6 +367,7 @@
 <div class="tabs">
   <button class="tab-btn active" id="btn-standings" onclick="showTab('standings')">League</button>
   <button class="tab-btn" id="btn-breakdown" onclick="showTab('breakdown')">Team Breakdown</button>
+  <button class="tab-btn" id="btn-myteam" onclick="showTab('myteam')">My Team</button>
   <button class="tab-btn" id="btn-trade" onclick="showTab('trade')">Trade Central</button>
   <button class="tab-btn" id="btn-history" onclick="showTab('history')">History</button>
   <button class="tab-btn" id="btn-draft" onclick="showTab('draft')">Draft</button>
@@ -410,6 +415,10 @@
     <div id="draft-here"></div>
   </div>
   <div id="draft-capital-here"></div>
+</div>
+
+<div id="tab-myteam" style="display:none">
+  <div id="myteam-here"></div>
 </div>
 
 <div id="tab-trade" style="display:none">
@@ -498,7 +507,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 10 — League tab with subtabs</p>
+<p class="version">Version Dec 10 — My Team tab</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -544,6 +553,21 @@ var INJURY_LETTER = { 'QUESTIONABLE': 'Q', 'DOUBTFUL': 'D', 'OUT': 'Out', 'IR': 
 var LEAGUE_DATA = null;
 var LEAGUE_ODDS = null;
 var LEAGUE_DIVS = [];
+// The current NFL week (from ESPN's currentMatchupPeriod), used
+// for this week's opponent and projection. 13 until the first
+// load sets it.
+var LEAGUE_CURRENT_PERIOD = 13;
+// This week's NFL opponent, by week and team abbreviation, from
+// the 2026 schedule (Weeks 13-17 — Week 13 is in here so the test
+// snapshot, which is from Week 13, shows real opponents). A team
+// missing from a week is on a bye that week.
+var NFL_OPP = {
+  13: {"ARI":"PHI","ATL":"DET","BUF":"NE","CAR":"MIN","CHI":"JAX","CIN":"CLE","CLE":"CIN","DAL":"SEA","DEN":"MIA","DET":"ATL","GB":"NO","HOU":"PIT","JAX":"CHI","KC":"LAR","LAC":"TB","LAR":"KC","MIA":"DEN","MIN":"CAR","NE":"BUF","NO":"GB","NYG":"SF","PHI":"ARI","PIT":"HOU","SEA":"DAL","SF":"NYG","TB":"LAC","TEN":"WAS","WAS":"TEN"},
+  14: {"ATL":"CLE","BAL":"TB","BUF":"GB","CAR":"NO","CHI":"MIA","CIN":"KC","CLE":"ATL","DEN":"NYJ","DET":"TEN","GB":"BUF","HOU":"WAS","IND":"PHI","JAX":"PIT","KC":"CIN","LAC":"LV","LAR":"SF","LV":"LAC","MIA":"CHI","MIN":"NE","NE":"MIN","NO":"CAR","NYG":"SEA","NYJ":"DEN","PHI":"IND","PIT":"JAX","SEA":"NYG","SF":"LAR","TB":"BAL","TEN":"DET","WAS":"HOU"},
+  15: {"ARI":"NYJ","ATL":"WAS","BAL":"PIT","BUF":"CHI","CAR":"CIN","CHI":"BUF","CIN":"CAR","CLE":"NYG","DAL":"LAR","DEN":"LV","DET":"MIN","GB":"MIA","HOU":"JAX","IND":"TEN","JAX":"HOU","KC":"NE","LAC":"SF","LAR":"DAL","LV":"DEN","MIA":"GB","MIN":"DET","NE":"KC","NO":"TB","NYG":"CLE","NYJ":"ARI","PHI":"SEA","PIT":"BAL","SEA":"PHI","SF":"LAC","TB":"NO","TEN":"IND","WAS":"ATL"},
+  16: {"ARI":"NO","ATL":"TB","BAL":"CLE","BUF":"DEN","CAR":"PIT","CHI":"GB","CIN":"IND","CLE":"BAL","DAL":"JAX","DEN":"BUF","DET":"NYG","GB":"CHI","HOU":"PHI","IND":"CIN","JAX":"DAL","KC":"SF","LAC":"MIA","LAR":"SEA","LV":"TEN","MIA":"LAC","MIN":"WAS","NE":"NYJ","NO":"ARI","NYG":"DET","NYJ":"NE","PHI":"HOU","PIT":"CAR","SEA":"LAR","SF":"KC","TB":"ATL","TEN":"LV","WAS":"MIN"},
+  17: {"ARI":"LV","ATL":"NO","BAL":"CIN","BUF":"MIA","CAR":"SEA","CHI":"DET","CIN":"BAL","CLE":"IND","DAL":"NYG","DEN":"NE","DET":"CHI","GB":"HOU","HOU":"GB","IND":"CLE","JAX":"WAS","KC":"LAC","LAC":"KC","LAR":"TB","LV":"ARI","MIA":"BUF","MIN":"NYJ","NE":"DEN","NO":"ATL","NYG":"DAL","NYJ":"MIN","PHI":"SF","PIT":"TEN","SEA":"CAR","SF":"PHI","TB":"LAR","TEN":"PIT","WAS":"JAX"}
+};
 // The Week 1 rosters, by ESPN player id: name, position and
 // per-game points. The draft history only carries player ids, so
 // this is what fills in the drafted players who are no longer on
@@ -560,15 +584,18 @@ var POS_RANK = {};
 function showTab(which) {
   document.getElementById('tab-standings').style.display = which === 'standings' ? '' : 'none';
   document.getElementById('tab-breakdown').style.display = which === 'breakdown' ? '' : 'none';
+  document.getElementById('tab-myteam').style.display = which === 'myteam' ? '' : 'none';
   document.getElementById('tab-trade').style.display = which === 'trade' ? '' : 'none';
   document.getElementById('tab-history').style.display = which === 'history' ? '' : 'none';
   document.getElementById('tab-draft').style.display = which === 'draft' ? '' : 'none';
   document.getElementById('btn-standings').className = 'tab-btn' + (which === 'standings' ? ' active' : '');
   document.getElementById('btn-breakdown').className = 'tab-btn' + (which === 'breakdown' ? ' active' : '');
+  document.getElementById('btn-myteam').className = 'tab-btn' + (which === 'myteam' ? ' active' : '');
   document.getElementById('btn-trade').className = 'tab-btn' + (which === 'trade' ? ' active' : '');
   document.getElementById('btn-history').className = 'tab-btn' + (which === 'history' ? ' active' : '');
   document.getElementById('btn-draft').className = 'tab-btn' + (which === 'draft' ? ' active' : '');
   if (which === 'breakdown' && LEAGUE_DATA) renderBreakdown();
+  if (which === 'myteam' && LEAGUE_DATA) renderMyTeam();
   if (which === 'trade' && LEAGUE_DATA) renderTrade();
   if (which === 'history') renderHistory();
   if (which === 'draft' && LEAGUE_DATA) renderDraftBoard();
@@ -1217,6 +1244,28 @@ function seasonPoints(player) {
   return { total: null, avg: null };
 }
 
+// The player's projected points for one week (ESPN's weekly
+// projection: statSplitTypeId 1 = weekly, statSourceId 1 =
+// projected). Returns null when ESPN has no projection for that
+// week (a bye, or the week has not been projected yet).
+function weekProjection(player, week) {
+  var stats = player.stats || [];
+  for (var i = 0; i < stats.length; i++) {
+    var s = stats[i];
+    if (s.seasonId === 2026 && s.statSplitTypeId === 1 && s.statSourceId === 1 && s.scoringPeriodId === week) {
+      return s.appliedTotal;
+    }
+  }
+  return null;
+}
+
+// This week's NFL opponent for a team abbreviation, or null when
+// the team is on a bye that week.
+function weekOpponent(nflAbbr, week) {
+  var w = NFL_OPP[week];
+  return (w && w[nflAbbr]) || null;
+}
+
 // Rank every rostered player at their position by total season
 // points, and store it by player id. A player with no total gets
 // no rank. Note: this ranks the players on rosters in this league
@@ -1518,6 +1567,7 @@ function onClaimChange() {
   applyClaimToTrade();
   renderManagerClaims();
   renderAuctions();
+  renderMyTeam();
   // The Team Breakdown picker follows the "I am" selection: when
   // you claim a team, the breakdown shows that team. You can
   // still pick another team in the breakdown picker to view them.
@@ -3258,6 +3308,231 @@ function syncTradeBlocksFromFirebase() {
   }).catch(function () {});
 }
 
+// Lineups are shared through Firestore (collection 'lineups', one
+// document per team) the same way as trade blocks, with
+// localStorage (key 'aod-lineups') as the fallback. Each document
+// is {teamId, slots: {playerId: 'starter'|'bench'|'ir'}} — only
+// the players a manager moved are stored; everyone else follows
+// the ESPN lineup (lineupSlotId 20 = bench, 21 = IR, anything
+// else = starter). A claimed team edits only its own lineup; the
+// league manager can edit any team's lineup.
+var LINEUP_KEY = 'aod-lineups';
+var LINEUPS = {};
+
+function loadLineups() {
+  LINEUPS = {};
+  try {
+    var raw = localStorage.getItem(LINEUP_KEY);
+    if (raw) LINEUPS = JSON.parse(raw) || {};
+  } catch (e) { LINEUPS = {}; }
+}
+function saveLineups() {
+  try { localStorage.setItem(LINEUP_KEY, JSON.stringify(LINEUPS)); } catch (e) {}
+}
+function saveLineupToCloud(lineup) {
+  if (!firebaseReady()) return;
+  FIRESTORE.collection('lineups').doc(String(lineup.teamId)).set(lineup).catch(function () {});
+}
+
+// Pull the shared lineups in. The cloud wins; if the cloud is
+// empty and this browser has lineups, they are uploaded once
+// (migration).
+function syncLineupsFromFirebase() {
+  if (!firebaseReady()) return;
+  FIRESTORE.collection('lineups').get().then(function (snap) {
+    var cloud = {};
+    snap.forEach(function (doc) { cloud[doc.id] = doc.data(); });
+    if (Object.keys(cloud).length) {
+      LINEUPS = cloud;
+      saveLineups();
+      renderMyTeam();
+    } else if (Object.keys(LINEUPS).length) {
+      Object.keys(LINEUPS).forEach(function (id) {
+        FIRESTORE.collection('lineups').doc(String(id)).set(LINEUPS[id]).catch(function () {});
+      });
+    }
+  }).catch(function () {});
+}
+
+// The lineup slots for one team: playerId -> 'starter' | 'bench'
+// | 'ir'. Only the players a manager moved are in here.
+function lineupFor(teamId) {
+  var l = LINEUPS[String(teamId)];
+  return (l && l.slots) || {};
+}
+
+// Which section a roster player sits in: an override wins, else
+// the ESPN lineup slot (20 = bench, 21 = IR, anything else =
+// starter).
+function lineupSection(entry) {
+  var slot = entry.lineupSlotId;
+  if (slot === 21) return 'ir';
+  if (slot === 20) return 'bench';
+  return 'starter';
+}
+
+// Move one player to a section, for the team that owns them, and
+// save it locally and to the cloud.
+function setLineupSlot(teamId, playerId, section) {
+  var l = LINEUPS[String(teamId)];
+  if (!l) l = LINEUPS[String(teamId)] = { teamId: teamId, slots: {} };
+  if (!l.slots) l.slots = {};
+  l.slots[String(playerId)] = section;
+  saveLineups();
+  saveLineupToCloud(l);
+  renderMyTeam();
+}
+
+// ---- My Team ----
+// The My Team tab: only the claimed team, with its lineup split
+// into Starters, Bench and IR. Each row shows Pos, Player, NFL
+// team, per-game points, this week's NFL opponent, and this
+// week's projected points. The Starters and Bench headers show
+// the sum of the projected points in that group. The dropdown on
+// a row moves that player to another group.
+var MYTEAM_VIEW_TEAM = null; // the team the manager is looking at
+
+function renderMyTeam() {
+  var here = document.getElementById('myteam-here');
+  if (!here) return;
+  here.innerHTML = '';
+  if (!LEAGUE_DATA) return;
+  var teams = LEAGUE_DATA.teams || [];
+  var mine = claimedTeamId();
+  var team = null, canEdit = false;
+  if (mine && !isManager()) {
+    team = teamById(mine);
+    canEdit = true;
+  } else if (isManager()) {
+    // The manager is not a team, so they pick which team to look at.
+    if (!MYTEAM_VIEW_TEAM || !teamById(MYTEAM_VIEW_TEAM)) {
+      var sorted = teams.slice().sort(byRecord);
+      MYTEAM_VIEW_TEAM = sorted.length ? sorted[0].id : null;
+    }
+    team = teamById(MYTEAM_VIEW_TEAM);
+    canEdit = true;
+  }
+  if (!team) {
+    var note = document.createElement('p');
+    note.className = 'sub';
+    note.textContent = 'Pick your team in the "I am" dropdown above to see your team here.';
+    here.appendChild(note);
+    return;
+  }
+  // The manager picks which team to look at.
+  if (isManager()) {
+    var row = document.createElement('div');
+    row.className = 'team-picker-row';
+    var lab = document.createElement('label');
+    lab.textContent = 'Team: ';
+    row.appendChild(lab);
+    var sel = document.createElement('select');
+    sel.id = 'myteam-picker';
+    teams.slice().sort(byRecord).forEach(function (t) {
+      var opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name || ('Team ' + t.id);
+      if (t.id === team.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.onchange = function () { MYTEAM_VIEW_TEAM = Number(sel.value); renderMyTeam(); };
+    row.appendChild(sel);
+    here.appendChild(row);
+  }
+  var h = document.createElement('h2');
+  h.textContent = team.name || ('Team ' + team.id);
+  here.appendChild(h);
+  var week = LEAGUE_CURRENT_PERIOD;
+  // Build the rows, grouped by section.
+  var overrides = lineupFor(team.id);
+  var groups = { starter: [], bench: [], ir: [] };
+  (team.roster && team.roster.entries || []).forEach(function (entry) {
+    var p = entry.playerPoolEntry && entry.playerPoolEntry.player;
+    if (!p) return;
+    var pos = POS_NAME[p.defaultPositionId] || '';
+    var pts = seasonPoints(p);
+    var proj = weekProjection(p, week);
+    var nfl = PRO_TEAM[p.proTeamId] || '';
+    var opp = nfl ? weekOpponent(nfl, week) : null;
+    var section = overrides[String(p.id)] || lineupSection(entry);
+    if (!groups[section]) section = 'bench';
+    groups[section].push({
+      id: p.id, name: p.fullName || '', pos: pos, nfl: nfl,
+      avg: pts.avg, opp: opp, proj: proj
+    });
+  });
+  var posOrder = { QB: 0, RB: 1, WR: 2, TE: 3, 'D/ST': 4, K: 5, P: 6 };
+  ['starter', 'bench', 'ir'].forEach(function (section) {
+    groups[section].sort(function (a, b) {
+      var pa = (posOrder[a.pos] != null ? posOrder[a.pos] : 9);
+      var pb = (posOrder[b.pos] != null ? posOrder[b.pos] : 9);
+      if (pa !== pb) return pa - pb;
+      return (b.avg || 0) - (a.avg || 0);
+    });
+  });
+  function projSum(list) {
+    var s = 0;
+    list.forEach(function (r) { if (r.proj != null) s += r.proj; });
+    return s;
+  }
+  function sectionTable(section, title, showSum) {
+    var list = groups[section];
+    var head = document.createElement('h3');
+    head.textContent = title + ' (' + list.length + ')' + (showSum ? ' — Projected: ' + projSum(list).toFixed(1) : '');
+    here.appendChild(head);
+    if (!list.length) {
+      var none = document.createElement('p');
+      none.className = 'sub';
+      none.textContent = 'Nobody here.';
+      here.appendChild(none);
+      return;
+    }
+    var table = document.createElement('table');
+    table.className = 'myteam-table';
+    var thead = document.createElement('tr');
+    ['Pos', 'Player', 'Team', 'PPG', 'Opp', 'Proj', ''].forEach(function (txt) {
+      var th = document.createElement('th');
+      th.textContent = txt;
+      thead.appendChild(th);
+    });
+    table.appendChild(thead);
+    list.forEach(function (r) {
+      var tr = document.createElement('tr');
+      function cell(text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+        return td;
+      }
+      cell(r.pos);
+      cell(r.name);
+      cell(r.nfl);
+      cell(r.avg != null ? r.avg.toFixed(1) : '—');
+      cell(r.opp ? r.opp : 'BYE');
+      cell(r.proj != null ? r.proj.toFixed(1) : '—');
+      var moveCell = document.createElement('td');
+      if (canEdit) {
+        var sel = document.createElement('select');
+        [['starter', 'Starters'], ['bench', 'Bench'], ['ir', 'IR']].forEach(function (opt) {
+          var o = document.createElement('option');
+          o.value = opt[0];
+          o.textContent = opt[1];
+          if (opt[0] === section) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.onchange = function () { setLineupSlot(team.id, r.id, sel.value); };
+        moveCell.appendChild(sel);
+      }
+      tr.appendChild(moveCell);
+      table.appendChild(tr);
+    });
+    here.appendChild(table);
+  }
+  sectionTable('starter', 'Starters', true);
+  sectionTable('bench', 'Bench', true);
+  sectionTable('ir', 'IR', false);
+}
+
 // Short name for a player box: "Jordan Love" -> "J. Love".
 function shortName(fullName) {
   if (!fullName) return '';
@@ -4840,6 +5115,9 @@ fetch(LEAGUE_URL)
     // Trade blocks are pulled from Firestore the same way.
     loadTradeBlocks();
     syncTradeBlocksFromFirebase();
+    // Lineups are pulled from Firestore the same way.
+    loadLineups();
+    syncLineupsFromFirebase();
     // Division names come from the settings; each team carries a
     // divisionId that says which division it belongs to.
     var settings = data.settings || {};
@@ -4849,6 +5127,7 @@ fetch(LEAGUE_URL)
     var playoffTeamCount = schedSettings.playoffTeamCount || 10;
     var regularSeasonPeriods = schedSettings.matchupPeriodCount || 13;
     var currentPeriod = (data.status && data.status.currentMatchupPeriod) || 13;
+    LEAGUE_CURRENT_PERIOD = currentPeriod;
     // Playoff odds from the schedule (Week 13 is the last week).
     var odds = computePlayoffOdds(teams, data.schedule || [], currentPeriod, playoffTeamCount, regularSeasonPeriods);
     LEAGUE_ODDS = odds;
