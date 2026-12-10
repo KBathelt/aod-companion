@@ -361,7 +361,7 @@
 <button class="ribbon-theme" id="theme-toggle" onclick="toggleTheme()" title="Switch to night mode">Night</button>
 </div>
 <div class="tabs">
-  <button class="tab-btn active" id="btn-standings" onclick="showTab('standings')">Standings</button>
+  <button class="tab-btn active" id="btn-standings" onclick="showTab('standings')">League</button>
   <button class="tab-btn" id="btn-breakdown" onclick="showTab('breakdown')">Team Breakdown</button>
   <button class="tab-btn" id="btn-trade" onclick="showTab('trade')">Trade Central</button>
   <button class="tab-btn" id="btn-history" onclick="showTab('history')">History</button>
@@ -370,6 +370,13 @@
 <p id="status">Loading from ESPN…</p>
 
 <div id="tab-standings">
+  <div class="draft-toggle">
+    <button id="league-sub-standings" class="active" onclick="showLeagueSubtab('standings')">Standings</button>
+    <button id="league-sub-bracket" onclick="showLeagueSubtab('bracket')">Playoff Bracket</button>
+    <button id="league-sub-order" onclick="showLeagueSubtab('order')">Projected Draft Order</button>
+    <button id="league-sub-grid" onclick="showLeagueSubtab('grid')">Projected Draft Grid</button>
+  </div>
+  <div id="league-standings-here">
   <div id="divisions" style="display:none"></div>
   <div class="legend" id="legend" style="display:none">
     Legend: <strong>x</strong> clinched a playoff spot &nbsp;·&nbsp;
@@ -378,9 +385,16 @@
     <strong>*</strong> clinched the No. 1 seed &nbsp;·&nbsp;
     <strong>e</strong> eliminated
   </div>
+  </div>
+  <div id="league-bracket-here" style="display:none">
   <div id="bracket-here"></div>
+  </div>
+  <div id="league-order-here" style="display:none">
   <div id="draft-order-here"></div>
+  </div>
+  <div id="league-grid-here" style="display:none">
   <div id="draft-grid-here"></div>
+  </div>
 </div>
 
 <div id="tab-breakdown" style="display:none">
@@ -484,7 +498,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 9 — Pick slot value in impact</p>
+<p class="version">Version Dec 10 — League tab with subtabs</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -1428,11 +1442,10 @@ function renderDraftCapital(teamId) {
 // league manager can see who claimed what and remove a claim when
 // someone picks the wrong team or leaves the league. There is no
 // sign-in, so this is trust-based: anyone *could* pick any team, and
-// the manager's powers come from claiming Kurt's team.
+// the manager's powers come from picking the "League Manager" entry
+// (id 15), not from claiming a team.
 // A browser is identified by a random id stored once in localStorage,
 // so the page can tell its own claim apart from other browsers'.
-// The league manager is whoever claims Kurt's team, Super Weenie Hut
-// Jr. (team 6).
 var CLAIM_KEY = 'aod-claim';
 var BROWSER_KEY = 'aod-browser-id';
 // The league manager is a 15th entry in the "I am" list, not a
@@ -2247,6 +2260,22 @@ function onTradeTeamChange(side) {
 // trade panels), 'block' (Trade Block), 'auctions' (Player
 // Auctions) or 'transactions' (the completed trades).
 var TRADE_SUBTAB = 'trades';
+
+// The League tab's subtabs: Standings, Playoff Bracket, Projected
+// Draft Order, Projected Draft Grid. Same pattern as the Trade
+// Central subtabs.
+var LEAGUE_SUBTAB = 'standings';
+function showLeagueSubtab(which) {
+  LEAGUE_SUBTAB = which;
+  document.getElementById('league-standings-here').style.display = which === 'standings' ? '' : 'none';
+  document.getElementById('league-bracket-here').style.display = which === 'bracket' ? '' : 'none';
+  document.getElementById('league-order-here').style.display = which === 'order' ? '' : 'none';
+  document.getElementById('league-grid-here').style.display = which === 'grid' ? '' : 'none';
+  document.getElementById('league-sub-standings').className = which === 'standings' ? 'active' : '';
+  document.getElementById('league-sub-bracket').className = which === 'bracket' ? 'active' : '';
+  document.getElementById('league-sub-order').className = which === 'order' ? 'active' : '';
+  document.getElementById('league-sub-grid').className = which === 'grid' ? 'active' : '';
+}
 
 function showTradeSubtab(which) {
   TRADE_SUBTAB = which;
