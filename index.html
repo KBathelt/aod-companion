@@ -20,7 +20,28 @@
   /* My Team: the lineup tables. */
   table.myteam-table { width: auto; margin-bottom: 16px; }
   table.myteam-table th, table.myteam-table td { padding: 4px 10px; }
-  table.myteam-table td select { font-size: 13px; padding: 2px; }
+  /* In the My Team grid there is no vertical line inside a
+     section — only between the sections (and around the table).
+     The first cell of the Week and Season sections carries the
+     line on its left edge. */
+  table.myteam-table { border: 1px solid #ccc; }
+  table.myteam-table th, table.myteam-table td { border-left: none; border-right: none; }
+  table.myteam-table th.sect-start, table.myteam-table td.sect-start { border-left: 1px solid #ccc; }
+  /* The section labels over the My Team grid (Week 14, Season). */
+  table.myteam-table th.myteam-section { text-align: center; font-size: 13px; border-bottom: 2px solid #1a5c2a; }
+  /* Every column is centred except Player, which stays left.
+     The group header row (Starters, Bench, IR) spans the grid,
+     is left-aligned, and carries a light band so the groups stay
+     distinct inside the one connected table. */
+  table.myteam-table th, table.myteam-table td { text-align: center; }
+  table.myteam-table th.player-col, table.myteam-table td.player-col { text-align: left; }
+  table.myteam-table th.myteam-group { text-align: left; font-size: 15px; padding: 6px 10px; background: #e8f2e8; border-top: 2px solid #1a5c2a; }
+  /* The slot button in the first column, and the menu it opens. */
+  .myteam-slot { font-size: 12px; font-weight: bold; padding: 2px 8px; border: 1px solid #1a5c2a; background: #fff; color: #1a5c2a; cursor: pointer; border-radius: 3px; min-width: 52px; }
+  .myteam-menu { position: fixed; z-index: 50; background: #fff; border: 1px solid #1a5c2a; border-radius: 4px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+  .myteam-menu button { display: block; width: 100%; text-align: left; font-size: 12px; padding: 4px 10px; margin: 2px 0; border: 1px solid #1a5c2a; background: #fff; color: #1a5c2a; cursor: pointer; border-radius: 3px; }
+  .myteam-menu button.active { background: #1a5c2a; color: #fff; }
+  .myteam-menu button:disabled { border-color: #bbb; color: #bbb; background: #f4f4f4; cursor: default; }
   /* The Day/Night switch, at the far right of the ribbon. */
   .ribbon-theme { margin-left: auto; font-size: 14px; padding: 4px 12px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 4px; cursor: pointer; }
   h2 { font-size: 17px; margin: 0 0 6px; color: #1a5c2a; }
@@ -332,6 +353,7 @@
   body.night .tradeblock-wants .want-label, body.night .tradeblock-wants .want-none { color: #aaa; }
   body.night table { background: #262b26; }
   body.night th, body.night td { border-color: #4a4f4a; }
+  body.night table.myteam-table th.myteam-group { background: #2e3d2e; border-top-color: #4a7a4a; }
   body.night .tab-btn, body.night .draft-toggle button { background: #262b26; color: #7ec850; border-color: #4a7a4a; }
   body.night .bracket-game { background: #262b26; border-color: #4a4f4a; }
   body.night .bracket-team + .bracket-team { border-top-color: #3a3f3a; }
@@ -365,33 +387,23 @@
 <button class="ribbon-theme" id="theme-toggle" onclick="toggleTheme()" title="Switch to night mode">Night</button>
 </div>
 <div class="tabs">
-  <button class="tab-btn active" id="btn-standings" onclick="showTab('standings')">League</button>
+  <button class="tab-btn active" id="btn-myteam" onclick="showTab('myteam')">My Team</button>
+  <button class="tab-btn" id="btn-standings" onclick="showTab('standings')">League</button>
+  <button class="tab-btn" id="btn-standings-top" onclick="showTab('standingsTop')">Standings</button>
   <button class="tab-btn" id="btn-breakdown" onclick="showTab('breakdown')">Team Breakdown</button>
-  <button class="tab-btn" id="btn-myteam" onclick="showTab('myteam')">My Team</button>
   <button class="tab-btn" id="btn-trade" onclick="showTab('trade')">Trade Central</button>
   <button class="tab-btn" id="btn-history" onclick="showTab('history')">History</button>
   <button class="tab-btn" id="btn-draft" onclick="showTab('draft')">Draft</button>
 </div>
 <p id="status">Loading from ESPN…</p>
 
-<div id="tab-standings">
+<div id="tab-standings" style="display:none">
   <div class="draft-toggle">
-    <button id="league-sub-standings" class="active" onclick="showLeagueSubtab('standings')">Standings</button>
-    <button id="league-sub-bracket" onclick="showLeagueSubtab('bracket')">Playoff Bracket</button>
+    <button id="league-sub-bracket" class="active" onclick="showLeagueSubtab('bracket')">Playoff Bracket</button>
     <button id="league-sub-order" onclick="showLeagueSubtab('order')">Projected Draft Order</button>
     <button id="league-sub-grid" onclick="showLeagueSubtab('grid')">Projected Draft Grid</button>
   </div>
-  <div id="league-standings-here">
-  <div id="divisions" style="display:none"></div>
-  <div class="legend" id="legend" style="display:none">
-    Legend: <strong>x</strong> clinched a playoff spot &nbsp;·&nbsp;
-    <strong>y</strong> clinched the division &nbsp;·&nbsp;
-    <strong>z</strong> clinched a first-round bye &nbsp;·&nbsp;
-    <strong>*</strong> clinched the No. 1 seed &nbsp;·&nbsp;
-    <strong>e</strong> eliminated
-  </div>
-  </div>
-  <div id="league-bracket-here" style="display:none">
+  <div id="league-bracket-here">
   <div id="bracket-here"></div>
   </div>
   <div id="league-order-here" style="display:none">
@@ -399,6 +411,17 @@
   </div>
   <div id="league-grid-here" style="display:none">
   <div id="draft-grid-here"></div>
+  </div>
+</div>
+
+<div id="tab-standings-top" style="display:none">
+  <div id="divisions" style="display:none"></div>
+  <div class="legend" id="legend" style="display:none">
+    Legend: <strong>x</strong> clinched a playoff spot &nbsp;·&nbsp;
+    <strong>y</strong> clinched the division &nbsp;·&nbsp;
+    <strong>z</strong> clinched a first-round bye &nbsp;·&nbsp;
+    <strong>*</strong> clinched the No. 1 seed &nbsp;·&nbsp;
+    <strong>e</strong> eliminated
   </div>
 </div>
 
@@ -417,8 +440,9 @@
   <div id="draft-capital-here"></div>
 </div>
 
-<div id="tab-myteam" style="display:none">
+<div id="tab-myteam">
   <div id="myteam-here"></div>
+  <div id="myteam-menu" class="myteam-menu" style="display:none"></div>
 </div>
 
 <div id="tab-trade" style="display:none">
@@ -507,7 +531,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 10 — My Team tab</p>
+<p class="version">Version Dec 10 — My Team: centred, one connected grid, no rank note</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -547,7 +571,7 @@ var COL_WIDTHS = ['6%', '42%', '8%', '8%', '12%', '12%', '12%'];
 var POS_NAME = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 7: 'P', 16: 'D/ST' };
 var PRO_TEAM = { 1: 'ATL', 2: 'BUF', 3: 'CHI', 4: 'CIN', 5: 'CLE', 6: 'DAL', 7: 'DEN', 8: 'DET', 9: 'GB', 10: 'TEN', 11: 'IND', 12: 'KC', 13: 'LV', 14: 'LAR', 15: 'MIA', 16: 'MIN', 17: 'NE', 18: 'NO', 19: 'NYG', 20: 'NYJ', 21: 'PHI', 22: 'ARI', 23: 'PIT', 24: 'LAC', 25: 'SF', 26: 'SEA', 27: 'TB', 28: 'WSH', 29: 'CAR', 30: 'JAX', 33: 'BAL', 34: 'HOU' };
 // Short red injury letters, like the learning site.
-var INJURY_LETTER = { 'QUESTIONABLE': 'Q', 'DOUBTFUL': 'D', 'OUT': 'Out', 'IR': 'IR', 'INACTIVE': 'Inac' };
+var INJURY_LETTER = { 'QUESTIONABLE': 'Q', 'DOUBTFUL': 'D', 'OUT': 'Out', 'IR': 'IR', 'INJURY_RESERVE': 'IR', 'INACTIVE': 'Inac' };
 
 // The league data, saved once it loads so both tabs can use it.
 var LEAGUE_DATA = null;
@@ -561,13 +585,18 @@ var LEAGUE_CURRENT_PERIOD = 13;
 // the 2026 schedule (Weeks 13-17 — Week 13 is in here so the test
 // snapshot, which is from Week 13, shows real opponents). A team
 // missing from a week is on a bye that week.
-var NFL_OPP = {
-  13: {"ARI":"PHI","ATL":"DET","BUF":"NE","CAR":"MIN","CHI":"JAX","CIN":"CLE","CLE":"CIN","DAL":"SEA","DEN":"MIA","DET":"ATL","GB":"NO","HOU":"PIT","JAX":"CHI","KC":"LAR","LAC":"TB","LAR":"KC","MIA":"DEN","MIN":"CAR","NE":"BUF","NO":"GB","NYG":"SF","PHI":"ARI","PIT":"HOU","SEA":"DAL","SF":"NYG","TB":"LAC","TEN":"WAS","WAS":"TEN"},
-  14: {"ATL":"CLE","BAL":"TB","BUF":"GB","CAR":"NO","CHI":"MIA","CIN":"KC","CLE":"ATL","DEN":"NYJ","DET":"TEN","GB":"BUF","HOU":"WAS","IND":"PHI","JAX":"PIT","KC":"CIN","LAC":"LV","LAR":"SF","LV":"LAC","MIA":"CHI","MIN":"NE","NE":"MIN","NO":"CAR","NYG":"SEA","NYJ":"DEN","PHI":"IND","PIT":"JAX","SEA":"NYG","SF":"LAR","TB":"BAL","TEN":"DET","WAS":"HOU"},
-  15: {"ARI":"NYJ","ATL":"WAS","BAL":"PIT","BUF":"CHI","CAR":"CIN","CHI":"BUF","CIN":"CAR","CLE":"NYG","DAL":"LAR","DEN":"LV","DET":"MIN","GB":"MIA","HOU":"JAX","IND":"TEN","JAX":"HOU","KC":"NE","LAC":"SF","LAR":"DAL","LV":"DEN","MIA":"GB","MIN":"DET","NE":"KC","NO":"TB","NYG":"CLE","NYJ":"ARI","PHI":"SEA","PIT":"BAL","SEA":"PHI","SF":"LAC","TB":"NO","TEN":"IND","WAS":"ATL"},
-  16: {"ARI":"NO","ATL":"TB","BAL":"CLE","BUF":"DEN","CAR":"PIT","CHI":"GB","CIN":"IND","CLE":"BAL","DAL":"JAX","DEN":"BUF","DET":"NYG","GB":"CHI","HOU":"PHI","IND":"CIN","JAX":"DAL","KC":"SF","LAC":"MIA","LAR":"SEA","LV":"TEN","MIA":"LAC","MIN":"WAS","NE":"NYJ","NO":"ARI","NYG":"DET","NYJ":"NE","PHI":"HOU","PIT":"CAR","SEA":"LAR","SF":"KC","TB":"ATL","TEN":"LV","WAS":"MIN"},
-  17: {"ARI":"LV","ATL":"NO","BAL":"CIN","BUF":"MIA","CAR":"SEA","CHI":"DET","CIN":"BAL","CLE":"IND","DAL":"NYG","DEN":"NE","DET":"CHI","GB":"HOU","HOU":"GB","IND":"CLE","JAX":"WAS","KC":"LAC","LAC":"KC","LAR":"TB","LV":"ARI","MIA":"BUF","MIN":"NYJ","NE":"DEN","NO":"ATL","NYG":"DAL","NYJ":"MIN","PHI":"SF","PIT":"TEN","SEA":"CAR","SF":"PHI","TB":"LAR","TEN":"PIT","WAS":"JAX"}
-};
+// This week's NFL game, by week and team: the opponent, whether the
+// team is away, and the kickoff as "Sun 1:00 PM" (Eastern). Built from
+// the fantasy site's schedules.js (nflverse games.csv), Weeks 13-17.
+// A team with no entry that week is on a bye.
+var NFL_GAME = {"13":{"ARI":{"opp":"PHI","away":false,"when":"Sun 4:05 PM"},"ATL":{"opp":"DET","away":false,"when":"Sun 1:00 PM"},"BUF":{"opp":"NE","away":true,"when":"Sun 4:25 PM"},"CAR":{"opp":"MIN","away":true,"when":"Sun 4:25 PM"},"CHI":{"opp":"JAX","away":false,"when":"Sun 1:00 PM"},"CIN":{"opp":"CLE","away":true,"when":"Sun 1:00 PM"},"CLE":{"opp":"CIN","away":false,"when":"Sun 1:00 PM"},"DAL":{"opp":"SEA","away":true,"when":"Mon 8:15 PM"},"DEN":{"opp":"MIA","away":false,"when":"Sun 4:05 PM"},"DET":{"opp":"ATL","away":true,"when":"Sun 1:00 PM"},"GB":{"opp":"NO","away":true,"when":"Sun 1:00 PM"},"HOU":{"opp":"PIT","away":true,"when":"Sun 8:20 PM"},"JAX":{"opp":"CHI","away":true,"when":"Sun 1:00 PM"},"KC":{"opp":"LAR","away":true,"when":"Thu 8:15 PM"},"LAC":{"opp":"TB","away":true,"when":"Sun 1:00 PM"},"LAR":{"opp":"KC","away":false,"when":"Thu 8:15 PM"},"MIA":{"opp":"DEN","away":true,"when":"Sun 4:05 PM"},"MIN":{"opp":"CAR","away":false,"when":"Sun 4:25 PM"},"NE":{"opp":"BUF","away":false,"when":"Sun 4:25 PM"},"NO":{"opp":"GB","away":false,"when":"Sun 1:00 PM"},"NYG":{"opp":"SF","away":false,"when":"Sun 1:00 PM"},"PHI":{"opp":"ARI","away":true,"when":"Sun 4:05 PM"},"PIT":{"opp":"HOU","away":false,"when":"Sun 8:20 PM"},"SEA":{"opp":"DAL","away":false,"when":"Mon 8:15 PM"},"SF":{"opp":"NYG","away":true,"when":"Sun 1:00 PM"},"TB":{"opp":"LAC","away":false,"when":"Sun 1:00 PM"},"TEN":{"opp":"WAS","away":false,"when":"Sun 1:00 PM"},"WAS":{"opp":"TEN","away":true,"when":"Sun 1:00 PM"}},"14":{"ATL":{"opp":"CLE","away":true,"when":"Sun 1:00 PM"},"BAL":{"opp":"TB","away":false,"when":"Sun 1:00 PM"},"BUF":{"opp":"GB","away":true,"when":"Sun 8:20 PM"},"CAR":{"opp":"NO","away":false,"when":"Sun 1:00 PM"},"CHI":{"opp":"MIA","away":true,"when":"Sun 1:00 PM"},"CIN":{"opp":"KC","away":false,"when":"Sun 1:00 PM"},"CLE":{"opp":"ATL","away":false,"when":"Sun 1:00 PM"},"DEN":{"opp":"NYJ","away":true,"when":"Sun 1:00 PM"},"DET":{"opp":"TEN","away":false,"when":"Sun 1:00 PM"},"GB":{"opp":"BUF","away":false,"when":"Sun 8:20 PM"},"HOU":{"opp":"WAS","away":true,"when":"Sun 1:00 PM"},"IND":{"opp":"PHI","away":true,"when":"Sun 1:00 PM"},"JAX":{"opp":"PIT","away":false,"when":"Mon 8:15 PM"},"KC":{"opp":"CIN","away":true,"when":"Sun 1:00 PM"},"LAC":{"opp":"LV","away":true,"when":"Sun 4:05 PM"},"LAR":{"opp":"SF","away":true,"when":"Sun 4:25 PM"},"LV":{"opp":"LAC","away":false,"when":"Sun 4:05 PM"},"MIA":{"opp":"CHI","away":false,"when":"Sun 1:00 PM"},"MIN":{"opp":"NE","away":true,"when":"Thu 8:15 PM"},"NE":{"opp":"MIN","away":false,"when":"Thu 8:15 PM"},"NO":{"opp":"CAR","away":true,"when":"Sun 1:00 PM"},"NYG":{"opp":"SEA","away":true,"when":"Sun 4:25 PM"},"NYJ":{"opp":"DEN","away":false,"when":"Sun 1:00 PM"},"PHI":{"opp":"IND","away":false,"when":"Sun 1:00 PM"},"PIT":{"opp":"JAX","away":true,"when":"Mon 8:15 PM"},"SEA":{"opp":"NYG","away":false,"when":"Sun 4:25 PM"},"SF":{"opp":"LAR","away":false,"when":"Sun 4:25 PM"},"TB":{"opp":"BAL","away":true,"when":"Sun 1:00 PM"},"TEN":{"opp":"DET","away":true,"when":"Sun 1:00 PM"},"WAS":{"opp":"HOU","away":false,"when":"Sun 1:00 PM"}},"15":{"ARI":{"opp":"NYJ","away":false,"when":"Sun 4:05 PM"},"ATL":{"opp":"WAS","away":true,"when":"Sun 1:00 PM"},"BAL":{"opp":"PIT","away":true,"when":"Sun 1:00 PM"},"BUF":{"opp":"CHI","away":false,"when":"Sat 8:20 PM"},"CAR":{"opp":"CIN","away":false,"when":"Sun 1:00 PM"},"CHI":{"opp":"BUF","away":true,"when":"Sat 8:20 PM"},"CIN":{"opp":"CAR","away":true,"when":"Sun 1:00 PM"},"CLE":{"opp":"NYG","away":true,"when":"Sun 1:00 PM"},"DAL":{"opp":"LAR","away":true,"when":"Sun 4:25 PM"},"DEN":{"opp":"LV","away":true,"when":"Sun 4:25 PM"},"DET":{"opp":"MIN","away":true,"when":"Sun 8:20 PM"},"GB":{"opp":"MIA","away":false,"when":"Sun 1:00 PM"},"HOU":{"opp":"JAX","away":false,"when":"Sun 1:00 PM"},"IND":{"opp":"TEN","away":true,"when":"Sun 1:00 PM"},"JAX":{"opp":"HOU","away":true,"when":"Sun 1:00 PM"},"KC":{"opp":"NE","away":false,"when":"Mon 8:15 PM"},"LAC":{"opp":"SF","away":false,"when":"Thu 8:15 PM"},"LAR":{"opp":"DAL","away":false,"when":"Sun 4:25 PM"},"LV":{"opp":"DEN","away":false,"when":"Sun 4:25 PM"},"MIA":{"opp":"GB","away":true,"when":"Sun 1:00 PM"},"MIN":{"opp":"DET","away":false,"when":"Sun 8:20 PM"},"NE":{"opp":"KC","away":true,"when":"Mon 8:15 PM"},"NO":{"opp":"TB","away":true,"when":"Sun 1:00 PM"},"NYG":{"opp":"CLE","away":false,"when":"Sun 1:00 PM"},"NYJ":{"opp":"ARI","away":true,"when":"Sun 4:05 PM"},"PHI":{"opp":"SEA","away":false,"when":"Sat 5:00 PM"},"PIT":{"opp":"BAL","away":false,"when":"Sun 1:00 PM"},"SEA":{"opp":"PHI","away":true,"when":"Sat 5:00 PM"},"SF":{"opp":"LAC","away":true,"when":"Thu 8:15 PM"},"TB":{"opp":"NO","away":false,"when":"Sun 1:00 PM"},"TEN":{"opp":"IND","away":false,"when":"Sun 1:00 PM"},"WAS":{"opp":"ATL","away":false,"when":"Sun 1:00 PM"}},"16":{"ARI":{"opp":"NO","away":true,"when":"Sun 1:00 PM"},"ATL":{"opp":"TB","away":false,"when":"Sun 1:00 PM"},"BAL":{"opp":"CLE","away":false,"when":"Sun 1:00 PM"},"BUF":{"opp":"DEN","away":true,"when":"Fri 4:30 PM"},"CAR":{"opp":"PIT","away":true,"when":"Sun 1:00 PM"},"CHI":{"opp":"GB","away":false,"when":"Fri 1:00 PM"},"CIN":{"opp":"IND","away":true,"when":"Sun 1:00 PM"},"CLE":{"opp":"BAL","away":true,"when":"Sun 1:00 PM"},"DAL":{"opp":"JAX","away":false,"when":"Sun 8:20 PM"},"DEN":{"opp":"BUF","away":false,"when":"Fri 4:30 PM"},"DET":{"opp":"NYG","away":false,"when":"Mon 8:15 PM"},"GB":{"opp":"CHI","away":true,"when":"Fri 1:00 PM"},"HOU":{"opp":"PHI","away":true,"when":"Thu 8:15 PM"},"IND":{"opp":"CIN","away":false,"when":"Sun 1:00 PM"},"JAX":{"opp":"DAL","away":true,"when":"Sun 8:20 PM"},"KC":{"opp":"SF","away":false,"when":"Sun 4:25 PM"},"LAC":{"opp":"MIA","away":true,"when":"Sun 1:00 PM"},"LAR":{"opp":"SEA","away":true,"when":"Fri 8:15 PM"},"LV":{"opp":"TEN","away":false,"when":"Sun 4:05 PM"},"MIA":{"opp":"LAC","away":false,"when":"Sun 1:00 PM"},"MIN":{"opp":"WAS","away":false,"when":"Sun 1:00 PM"},"NE":{"opp":"NYJ","away":true,"when":"Sun 1:00 PM"},"NO":{"opp":"ARI","away":false,"when":"Sun 1:00 PM"},"NYG":{"opp":"DET","away":true,"when":"Mon 8:15 PM"},"NYJ":{"opp":"NE","away":false,"when":"Sun 1:00 PM"},"PHI":{"opp":"HOU","away":false,"when":"Thu 8:15 PM"},"PIT":{"opp":"CAR","away":false,"when":"Sun 1:00 PM"},"SEA":{"opp":"LAR","away":false,"when":"Fri 8:15 PM"},"SF":{"opp":"KC","away":true,"when":"Sun 4:25 PM"},"TB":{"opp":"ATL","away":true,"when":"Sun 1:00 PM"},"TEN":{"opp":"LV","away":true,"when":"Sun 4:05 PM"},"WAS":{"opp":"MIN","away":true,"when":"Sun 1:00 PM"}},"17":{"ARI":{"opp":"LV","away":false,"when":"Sun 4:05 PM"},"ATL":{"opp":"NO","away":false,"when":"Sun 1:00 PM"},"BAL":{"opp":"CIN","away":true,"when":"Thu 8:15 PM"},"BUF":{"opp":"MIA","away":true,"when":"Sun 1:00 PM"},"CAR":{"opp":"SEA","away":false,"when":"Sun 1:00 PM"},"CHI":{"opp":"DET","away":false,"when":"Sun 4:25 PM"},"CIN":{"opp":"BAL","away":false,"when":"Thu 8:15 PM"},"CLE":{"opp":"IND","away":false,"when":"Sun 1:00 PM"},"DAL":{"opp":"NYG","away":false,"when":"Sun 1:00 PM"},"DEN":{"opp":"NE","away":true,"when":"Sun 1:00 PM"},"DET":{"opp":"CHI","away":true,"when":"Sun 4:25 PM"},"GB":{"opp":"HOU","away":false,"when":"Mon 8:15 PM"},"HOU":{"opp":"GB","away":true,"when":"Mon 8:15 PM"},"IND":{"opp":"CLE","away":true,"when":"Sun 1:00 PM"},"JAX":{"opp":"WAS","away":false,"when":"Sun 1:00 PM"},"KC":{"opp":"LAC","away":true,"when":"Sun 1:00 PM"},"LAC":{"opp":"KC","away":false,"when":"Sun 1:00 PM"},"LAR":{"opp":"TB","away":true,"when":"Sun 1:00 PM"},"LV":{"opp":"ARI","away":true,"when":"Sun 4:05 PM"},"MIA":{"opp":"BUF","away":false,"when":"Sun 1:00 PM"},"MIN":{"opp":"NYJ","away":true,"when":"Sun 1:00 PM"},"NE":{"opp":"DEN","away":false,"when":"Sun 1:00 PM"},"NO":{"opp":"ATL","away":true,"when":"Sun 1:00 PM"},"NYG":{"opp":"DAL","away":true,"when":"Sun 1:00 PM"},"NYJ":{"opp":"MIN","away":false,"when":"Sun 1:00 PM"},"PHI":{"opp":"SF","away":true,"when":"Sun 8:20 PM"},"PIT":{"opp":"TEN","away":true,"when":"Sun 1:00 PM"},"SEA":{"opp":"CAR","away":true,"when":"Sun 1:00 PM"},"SF":{"opp":"PHI","away":false,"when":"Sun 8:20 PM"},"TB":{"opp":"LAR","away":false,"when":"Sun 1:00 PM"},"TEN":{"opp":"PIT","away":false,"when":"Sun 1:00 PM"},"WAS":{"opp":"JAX","away":true,"when":"Sun 1:00 PM"}}};
+
+// Opponent rank in fantasy points allowed to a position, by position
+// and defense: rank 1 is the defense that allows the MOST fantasy points
+// per game to that position (the easiest matchup), rank 32 the fewest
+// (the toughest). From nflverse weekly PPR points, Weeks 1-12. Only the
+// skill positions have a rank; D/ST, K and P show a dash.
+var OPP_RANK = {"QB":{"DAL":1,"DET":2,"TEN":3,"ARI":4,"LV":5,"PHI":6,"NYG":7,"ATL":8,"IND":9,"BAL":10,"NYJ":11,"WAS":12,"CHI":13,"CIN":14,"NO":15,"DEN":16,"HOU":17,"NE":18,"SF":19,"MIA":20,"LAC":21,"CAR":22,"JAX":23,"CLE":24,"LAR":25,"BUF":26,"TB":27,"GB":28,"PIT":29,"KC":30,"SEA":31,"MIN":32},"RB":{"CAR":1,"GB":2,"NO":3,"DAL":4,"ATL":5,"LAC":6,"LV":7,"NYJ":8,"MIA":9,"IND":10,"DEN":11,"TEN":12,"CHI":13,"ARI":14,"NE":15,"BUF":16,"DET":17,"PIT":18,"HOU":19,"WAS":20,"PHI":21,"BAL":22,"CIN":23,"CLE":24,"NYG":25,"SEA":26,"TB":27,"SF":28,"MIN":29,"KC":30,"JAX":31,"LAR":32},"WR":{"TEN":1,"DAL":2,"PHI":3,"NE":4,"SF":5,"ATL":6,"GB":7,"DET":8,"LV":9,"HOU":10,"LAC":11,"JAX":12,"BAL":13,"CAR":14,"IND":15,"TB":16,"ARI":17,"CHI":18,"WAS":19,"CIN":20,"NYG":21,"BUF":22,"PIT":23,"CLE":24,"DEN":25,"NO":26,"NYJ":27,"MIN":28,"MIA":29,"LAR":30,"KC":31,"SEA":32},"TE":{"WAS":1,"DET":2,"DEN":3,"ARI":4,"LV":5,"NO":6,"KC":7,"MIA":8,"TB":9,"CLE":10,"BAL":11,"NYJ":12,"CIN":13,"ATL":14,"TEN":15,"IND":16,"CAR":17,"SF":18,"NYG":19,"BUF":20,"LAC":21,"DAL":22,"PIT":23,"CHI":24,"SEA":25,"JAX":26,"LAR":27,"HOU":28,"PHI":29,"GB":30,"MIN":31,"NE":32}};
 // The Week 1 rosters, by ESPN player id: name, position and
 // per-game points. The draft history only carries player ids, so
 // this is what fills in the drafted players who are no longer on
@@ -583,12 +612,14 @@ var POS_RANK = {};
 // Switch tabs.
 function showTab(which) {
   document.getElementById('tab-standings').style.display = which === 'standings' ? '' : 'none';
+  document.getElementById('tab-standings-top').style.display = which === 'standingsTop' ? '' : 'none';
   document.getElementById('tab-breakdown').style.display = which === 'breakdown' ? '' : 'none';
   document.getElementById('tab-myteam').style.display = which === 'myteam' ? '' : 'none';
   document.getElementById('tab-trade').style.display = which === 'trade' ? '' : 'none';
   document.getElementById('tab-history').style.display = which === 'history' ? '' : 'none';
   document.getElementById('tab-draft').style.display = which === 'draft' ? '' : 'none';
   document.getElementById('btn-standings').className = 'tab-btn' + (which === 'standings' ? ' active' : '');
+  document.getElementById('btn-standings-top').className = 'tab-btn' + (which === 'standingsTop' ? ' active' : '');
   document.getElementById('btn-breakdown').className = 'tab-btn' + (which === 'breakdown' ? ' active' : '');
   document.getElementById('btn-myteam').className = 'tab-btn' + (which === 'myteam' ? ' active' : '');
   document.getElementById('btn-trade').className = 'tab-btn' + (which === 'trade' ? ' active' : '');
@@ -1259,10 +1290,12 @@ function weekProjection(player, week) {
   return null;
 }
 
-// This week's NFL opponent for a team abbreviation, or null when
-// the team is on a bye that week.
-function weekOpponent(nflAbbr, week) {
-  var w = NFL_OPP[week];
+// This week's NFL game for a team abbreviation, or null when the
+// team is on a bye that week. Returns {opp, away, when} — the
+// opponent, whether the team is away, and the kickoff as
+// "Sun 1:00 PM" (Eastern).
+function weekGame(nflAbbr, week) {
+  var w = NFL_GAME[week];
   return (w && w[nflAbbr]) || null;
 }
 
@@ -2314,14 +2347,12 @@ var TRADE_SUBTAB = 'trades';
 // The League tab's subtabs: Standings, Playoff Bracket, Projected
 // Draft Order, Projected Draft Grid. Same pattern as the Trade
 // Central subtabs.
-var LEAGUE_SUBTAB = 'standings';
+var LEAGUE_SUBTAB = 'bracket';
 function showLeagueSubtab(which) {
   LEAGUE_SUBTAB = which;
-  document.getElementById('league-standings-here').style.display = which === 'standings' ? '' : 'none';
   document.getElementById('league-bracket-here').style.display = which === 'bracket' ? '' : 'none';
   document.getElementById('league-order-here').style.display = which === 'order' ? '' : 'none';
   document.getElementById('league-grid-here').style.display = which === 'grid' ? '' : 'none';
-  document.getElementById('league-sub-standings').className = which === 'standings' ? 'active' : '';
   document.getElementById('league-sub-bracket').className = which === 'bracket' ? 'active' : '';
   document.getElementById('league-sub-order').className = which === 'order' ? 'active' : '';
   document.getElementById('league-sub-grid').className = which === 'grid' ? 'active' : '';
@@ -3361,25 +3392,126 @@ function lineupFor(teamId) {
   return (l && l.slots) || {};
 }
 
-// Which section a roster player sits in: an override wins, else
-// the ESPN lineup slot (20 = bench, 21 = IR, anything else =
-// starter).
-function lineupSection(entry) {
-  var slot = entry.lineupSlotId;
-  if (slot === 21) return 'ir';
-  if (slot === 20) return 'bench';
-  return 'starter';
+// The starting slots, in lineup order: which positions can fill
+// each one, and how many players it holds. The ten slots add up
+// to the 10 starters, so the slot capacities are the starter
+// limit. Bench and IR are not starting slots.
+var LINEUP_SLOT_ORDER = ['QB', 'RB', 'RB/WR', 'WR', 'TE', 'Flex', 'D/ST', 'K', 'P'];
+var LINEUP_SLOT_DEFS = {
+  'QB':    { positions: ['QB'], capacity: 1 },
+  'RB':    { positions: ['RB'], capacity: 1 },
+  'RB/WR': { positions: ['RB', 'WR'], capacity: 1 },
+  'WR':    { positions: ['WR'], capacity: 2 },
+  'TE':    { positions: ['TE'], capacity: 1 },
+  'Flex':  { positions: ['RB', 'WR', 'TE'], capacity: 1 },
+  'D/ST':  { positions: ['D/ST'], capacity: 1 },
+  'K':     { positions: ['K'], capacity: 1 },
+  'P':     { positions: ['P'], capacity: 1 }
+};
+// The ESPN lineup slot for each starting spot, so the default
+// lineup follows the manager's ESPN lineup exactly.
+var SLOT_BY_LINEUP_ID = { 0: 'QB', 2: 'RB', 3: 'RB/WR', 4: 'WR', 6: 'TE', 23: 'Flex', 16: 'D/ST', 17: 'K', 18: 'P', 20: 'Bench', 21: 'IR' };
+var SLOT_DEFAULT_BY_POS = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', 'D/ST': 'D/ST', K: 'K', P: 'P' };
+
+// The spot a player is in: a starting slot, 'Bench', or 'IR'. An
+// override wins. An old 'starter'/'bench'/'ir' value (from the
+// first version of this tab) reads as the ESPN slot / Bench / IR.
+function spotFor(entry, pos, overrides) {
+  var p = entry.playerPoolEntry && entry.playerPoolEntry.player;
+  var ov = p ? overrides[String(p.id)] : null;
+  if (ov) {
+    if (ov === 'starter') {
+      var espn = SLOT_BY_LINEUP_ID[entry.lineupSlotId];
+      if (espn && espn !== 'Bench' && espn !== 'IR') return espn;
+      return SLOT_DEFAULT_BY_POS[pos] || 'Bench';
+    }
+    if (ov === 'bench') return 'Bench';
+    if (ov === 'ir') return 'IR';
+    return ov;
+  }
+  return SLOT_BY_LINEUP_ID[entry.lineupSlotId] || 'Bench';
 }
 
-// Move one player to a section, for the team that owns them, and
-// save it locally and to the cloud.
-function setLineupSlot(teamId, playerId, section) {
+// The starting slots a position can fill, in lineup order.
+function slotsForPosition(pos) {
+  var out = [];
+  LINEUP_SLOT_ORDER.forEach(function (slot) {
+    if (LINEUP_SLOT_DEFS[slot].positions.indexOf(pos) !== -1) out.push(slot);
+  });
+  return out;
+}
+
+// Only a player listed Out or on IR can go in an IR slot.
+function canGoIR(injuryStatus) {
+  return injuryStatus === 'OUT' || injuryStatus === 'INJURY_RESERVE' || injuryStatus === 'IR';
+}
+
+// Record one player's spot in the stored lineup.
+function setOverride(teamId, playerId, spot) {
   var l = LINEUPS[String(teamId)];
   if (!l) l = LINEUPS[String(teamId)] = { teamId: teamId, slots: {} };
   if (!l.slots) l.slots = {};
-  l.slots[String(playerId)] = section;
+  l.slots[String(playerId)] = spot;
+}
+
+// The per-game points for one roster player, for breaking a tie
+// when a full slot has to give one up.
+function ppgOf(entry) {
+  var p = entry.playerPoolEntry && entry.playerPoolEntry.player;
+  if (!p) return 0;
+  var pts = seasonPoints(p);
+  return pts.avg || 0;
+}
+
+// Move one player to a spot (a starting slot, Bench, or IR).
+// Moving into a full starting slot sends the player there now to
+// the bench, so the starters stay at 10.
+function setLineupSlot(teamId, playerId, spot) {
+  var team = teamById(teamId);
+  if (!team) return;
+  var overrides = lineupFor(teamId);
+  var entries = (team.roster && team.roster.entries) || [];
+  var moverPos = null, moverInjury = null;
+  var current = {};
+  entries.forEach(function (entry) {
+    var p = entry.playerPoolEntry && entry.playerPoolEntry.player;
+    if (!p) return;
+    var pos = POS_NAME[p.defaultPositionId] || '';
+    current[String(p.id)] = spotFor(entry, pos, overrides);
+    if (String(p.id) === String(playerId)) {
+      moverPos = pos;
+      moverInjury = p.injuryStatus || '';
+    }
+  });
+  if (current[String(playerId)] === spot) return;
+  var def = LINEUP_SLOT_DEFS[spot];
+  if (def) {
+    // A starting slot only takes the positions it is for.
+    if (def.positions.indexOf(moverPos) === -1) return;
+    // A full slot gives up its lowest per-game occupant to the bench.
+    var occupants = [];
+    Object.keys(current).forEach(function (pid) {
+      if (current[pid] === spot) occupants.push(pid);
+    });
+    if (occupants.length >= def.capacity) {
+      var byEntry = {};
+      entries.forEach(function (entry) {
+        var p = entry.playerPoolEntry && entry.playerPoolEntry.player;
+        if (p) byEntry[String(p.id)] = entry;
+      });
+      occupants.sort(function (a, b) { return ppgOf(byEntry[a]) - ppgOf(byEntry[b]); });
+      var displaced = occupants[0];
+      if (String(displaced) !== String(playerId)) {
+        setOverride(teamId, displaced, 'Bench');
+        current[String(displaced)] = 'Bench';
+      }
+    }
+  }
+  // IR only takes a player listed Out or on IR.
+  if (spot === 'IR' && !canGoIR(moverInjury)) return;
+  setOverride(teamId, playerId, spot);
   saveLineups();
-  saveLineupToCloud(l);
+  saveLineupToCloud(LINEUPS[String(teamId)]);
   renderMyTeam();
 }
 
@@ -3391,6 +3523,67 @@ function setLineupSlot(teamId, playerId, section) {
 // the sum of the projected points in that group. The dropdown on
 // a row moves that player to another group.
 var MYTEAM_VIEW_TEAM = null; // the team the manager is looking at
+
+// How a spot reads in the first column and the menu. The Flex
+// slot reads FLEX, matching the lineup list.
+function slotLabel(spot) {
+  return spot === 'Flex' ? 'FLEX' : spot;
+}
+
+// The move menu: one popup for the whole tab, filled with the
+// spots one player can go to. MYTEAM_MENU_FOR remembers which
+// player it is open for.
+var MYTEAM_MENU_FOR = null;
+function closeMyTeamMenu() {
+  var menu = document.getElementById('myteam-menu');
+  if (menu) menu.style.display = 'none';
+  MYTEAM_MENU_FOR = null;
+}
+function openMyTeamMenu(btn, teamId, playerId, pos, injury, currentSpot) {
+  var menu = document.getElementById('myteam-menu');
+  if (!menu) return;
+  // Tapping the same player's button again closes the menu.
+  if (MYTEAM_MENU_FOR && MYTEAM_MENU_FOR.playerId === playerId) { closeMyTeamMenu(); return; }
+  menu.innerHTML = '';
+  var spots = slotsForPosition(pos).concat(['Bench', 'IR']);
+  spots.forEach(function (dest) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = slotLabel(dest);
+    if (dest === currentSpot) b.className = 'active';
+    if (dest === 'IR' && !canGoIR(injury)) {
+      b.disabled = true;
+      b.title = 'Only a player listed Out or on IR can go in an IR slot.';
+    }
+    b.onclick = (function (d) {
+      return function () { closeMyTeamMenu(); setLineupSlot(teamId, playerId, d); };
+    })(dest);
+    menu.appendChild(b);
+  });
+  // Put the menu just under the button that opened it.
+  var rect = (btn && btn.getBoundingClientRect) ? btn.getBoundingClientRect() : null;
+  if (rect) {
+    menu.style.left = rect.left + 'px';
+    menu.style.top = (rect.bottom + 4) + 'px';
+  }
+  menu.style.display = '';
+  MYTEAM_MENU_FOR = { teamId: teamId, playerId: playerId };
+}
+// Tapping anywhere outside the menu closes it. The slot button
+// stops its own click from reaching here, so opening the menu
+// does not close it straight away.
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', function (e) {
+    var menu = document.getElementById('myteam-menu');
+    if (!menu || menu.style.display === 'none' || !MYTEAM_MENU_FOR) return;
+    var t = e.target;
+    while (t) {
+      if (t === menu) return;
+      t = t.parentNode;
+    }
+    closeMyTeamMenu();
+  });
+}
 
 function renderMyTeam() {
   var here = document.getElementById('myteam-here');
@@ -3443,7 +3636,7 @@ function renderMyTeam() {
   h.textContent = team.name || ('Team ' + team.id);
   here.appendChild(h);
   var week = LEAGUE_CURRENT_PERIOD;
-  // Build the rows, grouped by section.
+  // Build the rows, grouped by spot (a starting slot, Bench, IR).
   var overrides = lineupFor(team.id);
   var groups = { starter: [], bench: [], ir: [] };
   (team.roster && team.roster.entries || []).forEach(function (entry) {
@@ -3453,16 +3646,39 @@ function renderMyTeam() {
     var pts = seasonPoints(p);
     var proj = weekProjection(p, week);
     var nfl = PRO_TEAM[p.proTeamId] || '';
-    var opp = nfl ? weekOpponent(nfl, week) : null;
-    var section = overrides[String(p.id)] || lineupSection(entry);
-    if (!groups[section]) section = 'bench';
-    groups[section].push({
+    // This week's game: opponent, whether the team is away, and
+    // the kickoff. The opponent rank is the defense's rank in
+    // fantasy points allowed to this player's position — 1 is the
+    // easiest matchup (allows the most points), 32 the toughest.
+    // Only skill positions have a rank.
+    var game = nfl ? weekGame(nfl, week) : null;
+    var oppRank = null;
+    if (game && OPP_RANK[pos] && OPP_RANK[pos][game.opp] != null) oppRank = OPP_RANK[pos][game.opp];
+    var spot = spotFor(entry, pos, overrides);
+    var injury = p.injuryStatus || '';
+    var letter = INJURY_LETTER[injury] || '';
+    var r = {
       id: p.id, name: p.fullName || '', pos: pos, nfl: nfl,
-      avg: pts.avg, opp: opp, proj: proj
-    });
+      avg: pts.avg, total: pts.total, game: game, oppRank: oppRank,
+      proj: proj, spot: spot, injury: injury, letter: letter
+    };
+    if (spot === 'Bench') groups.bench.push(r);
+    else if (spot === 'IR') groups.ir.push(r);
+    else groups.starter.push(r);
+  });
+  // Starters read in lineup order; inside one slot (the two WRs)
+  // the better per-game player comes first. Bench and IR read by
+  // position, then per-game points.
+  var slotRank = {};
+  LINEUP_SLOT_ORDER.forEach(function (s, i) { slotRank[s] = i; });
+  groups.starter.sort(function (a, b) {
+    var ra = slotRank[a.spot] != null ? slotRank[a.spot] : 99;
+    var rb = slotRank[b.spot] != null ? slotRank[b.spot] : 99;
+    if (ra !== rb) return ra - rb;
+    return (b.avg || 0) - (a.avg || 0);
   });
   var posOrder = { QB: 0, RB: 1, WR: 2, TE: 3, 'D/ST': 4, K: 5, P: 6 };
-  ['starter', 'bench', 'ir'].forEach(function (section) {
+  ['bench', 'ir'].forEach(function (section) {
     groups[section].sort(function (a, b) {
       var pa = (posOrder[a.pos] != null ? posOrder[a.pos] : 9);
       var pb = (posOrder[b.pos] != null ? posOrder[b.pos] : 9);
@@ -3475,62 +3691,122 @@ function renderMyTeam() {
     list.forEach(function (r) { if (r.proj != null) s += r.proj; });
     return s;
   }
-  function sectionTable(section, title, showSum) {
+  // One connected grid for the whole tab: the column headers
+  // appear once at the top, then each group (Starters, Bench, IR)
+  // opens with a full-width header row carrying its name and
+  // projected sum, so the groups read as one grid with a clear
+  // break between them.
+  var table = document.createElement('table');
+  table.className = 'myteam-table';
+  // Two header rows: the section labels, then the column labels.
+  // Section 1 is the player (Slot, Player, Team); section 2 is
+  // this week (Opp, Date, Proj, Opp Rank); section 3 is the
+  // season (PPG, Total).
+  var sectionRow = document.createElement('tr');
+  var blankTh = document.createElement('th');
+  blankTh.colSpan = 3;
+  sectionRow.appendChild(blankTh);
+  var weekTh = document.createElement('th');
+  weekTh.colSpan = 4;
+  weekTh.className = 'myteam-section sect-start';
+  weekTh.textContent = 'Week ' + week;
+  sectionRow.appendChild(weekTh);
+  var seasonTh = document.createElement('th');
+  seasonTh.colSpan = 2;
+  seasonTh.className = 'myteam-section sect-start';
+  seasonTh.textContent = 'Season';
+  sectionRow.appendChild(seasonTh);
+  table.appendChild(sectionRow);
+  var thead = document.createElement('tr');
+  var colHeads = ['Slot', 'Player', 'Team', 'Opp', 'Date', 'Proj', 'Opp Rank', 'PPG', 'Total'];
+  colHeads.forEach(function (txt) {
+    var th = document.createElement('th');
+    th.textContent = txt;
+    if (txt === 'Player') th.className = 'player-col';
+    if (txt === 'Opp' || txt === 'PPG') th.className += (th.className ? ' ' : '') + 'sect-start';
+    if (txt === 'Opp Rank') th.title = 'Opponent rank in fantasy points allowed to this position (Weeks 1-12) — 1 is the easiest matchup (allows the most points), 32 the toughest. D/ST, K and P have no rank.';
+    thead.appendChild(th);
+  });
+  table.appendChild(thead);
+  function sectionRows(section, title, showSum) {
     var list = groups[section];
-    var head = document.createElement('h3');
-    head.textContent = title + ' (' + list.length + ')' + (showSum ? ' — Projected: ' + projSum(list).toFixed(1) : '');
-    here.appendChild(head);
+    // The group header: one full-width row with the group name,
+    // count and projected sum. This is the break between groups.
+    var gtr = document.createElement('tr');
+    var gth = document.createElement('th');
+    gth.colSpan = 9;
+    gth.className = 'myteam-group';
+    gth.textContent = title + ' (' + list.length + ')' + (showSum ? ' \u2014 Projected: ' + projSum(list).toFixed(1) : '');
+    gtr.appendChild(gth);
+    table.appendChild(gtr);
     if (!list.length) {
-      var none = document.createElement('p');
-      none.className = 'sub';
-      none.textContent = 'Nobody here.';
-      here.appendChild(none);
+      var ntr = document.createElement('tr');
+      var ntd = document.createElement('td');
+      ntd.colSpan = 9;
+      ntd.textContent = 'Nobody here.';
+      ntr.appendChild(ntd);
+      table.appendChild(ntr);
       return;
     }
-    var table = document.createElement('table');
-    table.className = 'myteam-table';
-    var thead = document.createElement('tr');
-    ['Pos', 'Player', 'Team', 'PPG', 'Opp', 'Proj', ''].forEach(function (txt) {
-      var th = document.createElement('th');
-      th.textContent = txt;
-      thead.appendChild(th);
-    });
-    table.appendChild(thead);
     list.forEach(function (r) {
       var tr = document.createElement('tr');
-      function cell(text) {
+      function cell(text, cls) {
         var td = document.createElement('td');
         td.textContent = text;
+        if (cls) td.className = cls;
         tr.appendChild(td);
         return td;
       }
-      cell(r.pos);
-      cell(r.name);
-      cell(r.nfl);
-      cell(r.avg != null ? r.avg.toFixed(1) : '—');
-      cell(r.opp ? r.opp : 'BYE');
-      cell(r.proj != null ? r.proj.toFixed(1) : '—');
-      var moveCell = document.createElement('td');
+      // The first column is a button: the starting slot this
+      // player holds (QB, RB, RB/WR, WR, TE, FLEX, D/ST, K, P),
+      // or their position when they are on the bench or IR.
+      // Tapping it opens the menu of every spot they can go to.
+      var slotTd = document.createElement('td');
       if (canEdit) {
-        var sel = document.createElement('select');
-        [['starter', 'Starters'], ['bench', 'Bench'], ['ir', 'IR']].forEach(function (opt) {
-          var o = document.createElement('option');
-          o.value = opt[0];
-          o.textContent = opt[1];
-          if (opt[0] === section) o.selected = true;
-          sel.appendChild(o);
-        });
-        sel.onchange = function () { setLineupSlot(team.id, r.id, sel.value); };
-        moveCell.appendChild(sel);
+        var slotBtn = document.createElement('button');
+        slotBtn.type = 'button';
+        slotBtn.className = 'myteam-slot';
+        slotBtn.textContent = slotLabel(section === 'starter' ? r.spot : r.pos);
+        slotBtn.onclick = function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          openMyTeamMenu(slotBtn, team.id, r.id, r.pos, r.injury, r.spot);
+        };
+        slotTd.appendChild(slotBtn);
+      } else {
+        slotTd.textContent = slotLabel(section === 'starter' ? r.spot : r.pos);
       }
-      tr.appendChild(moveCell);
+      tr.appendChild(slotTd);
+      // The player name, with the injury letter in red after it.
+      var nameTd = document.createElement('td');
+      nameTd.className = 'player-col';
+      nameTd.textContent = r.name;
+      if (r.letter) {
+        var inj = document.createElement('span');
+        inj.className = 'inj';
+        inj.textContent = ' ' + r.letter;
+        inj.title = r.injury;
+        nameTd.appendChild(inj);
+      }
+      tr.appendChild(nameTd);
+      cell(r.nfl);
+      // This week: the opponent (@ in front when the team is
+      // away, BYE when there is no game), the kickoff, the
+      // projected points, and the opponent rank for the position.
+      var g = r.game;
+      cell(g ? (g.away ? '@' + g.opp : g.opp) : 'BYE', 'sect-start');
+      cell(g ? g.when : '\u2014');
+      cell(r.proj != null ? r.proj.toFixed(1) : '\u2014');
+      cell(r.oppRank != null ? String(r.oppRank) : '\u2014');
+      // The season: points per game and total points scored.
+      cell(r.avg != null ? r.avg.toFixed(1) : '\u2014', 'sect-start');
+      cell(r.total != null ? r.total.toFixed(1) : '\u2014');
       table.appendChild(tr);
     });
-    here.appendChild(table);
   }
-  sectionTable('starter', 'Starters', true);
-  sectionTable('bench', 'Bench', true);
-  sectionTable('ir', 'IR', false);
+  sectionRows('starter', 'Starters', true);
+  sectionRows('bench', 'Bench', true);
+  sectionRows('ir', 'IR', false);
+  here.appendChild(table);
 }
 
 // Short name for a player box: "Jordan Love" -> "J. Love".
