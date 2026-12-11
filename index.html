@@ -388,8 +388,7 @@
 </div>
 <div class="tabs">
   <button class="tab-btn active" id="btn-myteam" onclick="showTab('myteam')">My Team</button>
-  <button class="tab-btn" id="btn-standings" onclick="showTab('standings')">League</button>
-  <button class="tab-btn" id="btn-standings-top" onclick="showTab('standingsTop')">Standings</button>
+  <button class="tab-btn" id="btn-standings" onclick="showTab('standings')">Standings</button>
   <button class="tab-btn" id="btn-breakdown" onclick="showTab('breakdown')">Team Breakdown</button>
   <button class="tab-btn" id="btn-trade" onclick="showTab('trade')">Trade Central</button>
   <button class="tab-btn" id="btn-history" onclick="showTab('history')">History</button>
@@ -399,11 +398,22 @@
 
 <div id="tab-standings" style="display:none">
   <div class="draft-toggle">
-    <button id="league-sub-bracket" class="active" onclick="showLeagueSubtab('bracket')">Playoff Bracket</button>
+    <button id="league-sub-standings" class="active" onclick="showLeagueSubtab('standings')">Standings</button>
+    <button id="league-sub-bracket" onclick="showLeagueSubtab('bracket')">Playoff Bracket</button>
     <button id="league-sub-order" onclick="showLeagueSubtab('order')">Projected Draft Order</button>
     <button id="league-sub-grid" onclick="showLeagueSubtab('grid')">Projected Draft Grid</button>
   </div>
-  <div id="league-bracket-here">
+  <div id="league-standings-here">
+    <div id="divisions" style="display:none"></div>
+    <div class="legend" id="legend" style="display:none">
+      Legend: <strong>x</strong> clinched a playoff spot &nbsp;·&nbsp;
+      <strong>y</strong> clinched the division &nbsp;·&nbsp;
+      <strong>z</strong> clinched a first-round bye &nbsp;·&nbsp;
+      <strong>*</strong> clinched the No. 1 seed &nbsp;·&nbsp;
+      <strong>e</strong> eliminated
+    </div>
+  </div>
+  <div id="league-bracket-here" style="display:none">
   <div id="bracket-here"></div>
   </div>
   <div id="league-order-here" style="display:none">
@@ -411,17 +421,6 @@
   </div>
   <div id="league-grid-here" style="display:none">
   <div id="draft-grid-here"></div>
-  </div>
-</div>
-
-<div id="tab-standings-top" style="display:none">
-  <div id="divisions" style="display:none"></div>
-  <div class="legend" id="legend" style="display:none">
-    Legend: <strong>x</strong> clinched a playoff spot &nbsp;·&nbsp;
-    <strong>y</strong> clinched the division &nbsp;·&nbsp;
-    <strong>z</strong> clinched a first-round bye &nbsp;·&nbsp;
-    <strong>*</strong> clinched the No. 1 seed &nbsp;·&nbsp;
-    <strong>e</strong> eliminated
   </div>
 </div>
 
@@ -531,7 +530,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 10 — My Team: centred, one connected grid, no rank note</p>
+<p class="version">Version Dec 10 — Standings tab with four subtabs</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -612,14 +611,12 @@ var POS_RANK = {};
 // Switch tabs.
 function showTab(which) {
   document.getElementById('tab-standings').style.display = which === 'standings' ? '' : 'none';
-  document.getElementById('tab-standings-top').style.display = which === 'standingsTop' ? '' : 'none';
   document.getElementById('tab-breakdown').style.display = which === 'breakdown' ? '' : 'none';
   document.getElementById('tab-myteam').style.display = which === 'myteam' ? '' : 'none';
   document.getElementById('tab-trade').style.display = which === 'trade' ? '' : 'none';
   document.getElementById('tab-history').style.display = which === 'history' ? '' : 'none';
   document.getElementById('tab-draft').style.display = which === 'draft' ? '' : 'none';
   document.getElementById('btn-standings').className = 'tab-btn' + (which === 'standings' ? ' active' : '');
-  document.getElementById('btn-standings-top').className = 'tab-btn' + (which === 'standingsTop' ? ' active' : '');
   document.getElementById('btn-breakdown').className = 'tab-btn' + (which === 'breakdown' ? ' active' : '');
   document.getElementById('btn-myteam').className = 'tab-btn' + (which === 'myteam' ? ' active' : '');
   document.getElementById('btn-trade').className = 'tab-btn' + (which === 'trade' ? ' active' : '');
@@ -2344,15 +2341,18 @@ function onTradeTeamChange(side) {
 // Auctions) or 'transactions' (the completed trades).
 var TRADE_SUBTAB = 'trades';
 
-// The League tab's subtabs: Standings, Playoff Bracket, Projected
+// The Standings tab's subtabs: Standings, Playoff Bracket, Projected
 // Draft Order, Projected Draft Grid. Same pattern as the Trade
-// Central subtabs.
-var LEAGUE_SUBTAB = 'bracket';
+// Central subtabs. The Standings subtab (the division grids) is the
+// one the tab opens on.
+var LEAGUE_SUBTAB = 'standings';
 function showLeagueSubtab(which) {
   LEAGUE_SUBTAB = which;
+  document.getElementById('league-standings-here').style.display = which === 'standings' ? '' : 'none';
   document.getElementById('league-bracket-here').style.display = which === 'bracket' ? '' : 'none';
   document.getElementById('league-order-here').style.display = which === 'order' ? '' : 'none';
   document.getElementById('league-grid-here').style.display = which === 'grid' ? '' : 'none';
+  document.getElementById('league-sub-standings').className = which === 'standings' ? 'active' : '';
   document.getElementById('league-sub-bracket').className = which === 'bracket' ? 'active' : '';
   document.getElementById('league-sub-order').className = which === 'order' ? 'active' : '';
   document.getElementById('league-sub-grid').className = which === 'grid' ? 'active' : '';
