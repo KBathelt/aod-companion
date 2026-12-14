@@ -37,7 +37,7 @@
   table.myteam-table th.player-col, table.myteam-table td.player-col { text-align: left; }
   table.myteam-table th.myteam-group { text-align: left; font-size: 15px; padding: 6px 10px; background: #e8f2e8; border-top: 2px solid #1a5c2a; }
   /* The slot button in the first column, and the menu it opens. */
-  .myteam-slot { font-size: 12px; font-weight: bold; padding: 2px 8px; border: 1px solid #1a5c2a; background: #fff; color: #1a5c2a; cursor: pointer; border-radius: 3px; min-width: 52px; }
+  .myteam-slot { font-size: 12px; font-weight: bold; padding: 2px 8px; border: 1px solid #1a5c2a; background: #fff; color: #1a5c2a; cursor: pointer; border-radius: 3px; width: 62px; box-sizing: border-box; }
   .myteam-menu { position: fixed; z-index: 50; background: #fff; border: 1px solid #1a5c2a; border-radius: 4px; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
   .myteam-menu button { display: block; width: 100%; text-align: left; font-size: 12px; padding: 4px 10px; margin: 2px 0; border: 1px solid #1a5c2a; background: #fff; color: #1a5c2a; cursor: pointer; border-radius: 3px; }
   .myteam-menu button.active { background: #1a5c2a; color: #fff; }
@@ -530,7 +530,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 10 — Standings tab with four subtabs</p>
+<p class="version">Version Dec 10 — Empty slots stay visible, same-size slot buttons</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -3686,6 +3686,25 @@ function renderMyTeam() {
       return (b.avg || 0) - (a.avg || 0);
     });
   });
+  // The Starters section always shows all ten slots, in order —
+  // a slot with no player in it stays visible as an empty row, so
+  // taking a player out of the lineup never makes the slot vanish.
+  // Walk the slot list and take the players in each slot (the WR
+  // slot holds two, in per-game order); fill the rest with an
+  // empty placeholder for that slot. Any starter whose spot is not
+  // in the list (it should not happen) is kept at the end.
+  var starterRows = [];
+  LINEUP_SLOT_ORDER.forEach(function (slot) {
+    var cap = (LINEUP_SLOT_DEFS[slot] && LINEUP_SLOT_DEFS[slot].capacity) || 1;
+    var inSlot = groups.starter.filter(function (r) { return r.spot === slot; });
+    for (var i = 0; i < cap; i++) {
+      starterRows.push(inSlot[i] || { empty: true, spot: slot });
+    }
+  });
+  groups.starter.forEach(function (r) {
+    if (LINEUP_SLOT_ORDER.indexOf(r.spot) === -1) starterRows.push(r);
+  });
+  groups.starter = starterRows;
   function projSum(list) {
     var s = 0;
     list.forEach(function (r) { if (r.proj != null) s += r.proj; });
@@ -3730,13 +3749,18 @@ function renderMyTeam() {
   table.appendChild(thead);
   function sectionRows(section, title, showSum) {
     var list = groups[section];
+    // The header counts the players in the group, not the rows:
+    // the Starters list always holds all ten slots, so an empty
+    // slot does not count, and its (missing) projection does not
+    // add to the sum.
+    var filled = list.filter(function (r) { return !r.empty; });
     // The group header: one full-width row with the group name,
     // count and projected sum. This is the break between groups.
     var gtr = document.createElement('tr');
     var gth = document.createElement('th');
     gth.colSpan = 9;
     gth.className = 'myteam-group';
-    gth.textContent = title + ' (' + list.length + ')' + (showSum ? ' \u2014 Projected: ' + projSum(list).toFixed(1) : '');
+    gth.textContent = title + ' (' + filled.length + ')' + (showSum ? ' \u2014 Projected: ' + projSum(filled).toFixed(1) : '');
     gtr.appendChild(gth);
     table.appendChild(gtr);
     if (!list.length) {
@@ -3756,6 +3780,33 @@ function renderMyTeam() {
         if (cls) td.className = cls;
         tr.appendChild(td);
         return td;
+      }
+      // An empty starting slot: the slot stays visible, with a
+      // disabled button for its name and dashes elsewhere. There
+      // is no player here, so there is no menu to open.
+      if (r.empty) {
+        var emptyTd = document.createElement('td');
+        if (canEdit) {
+          var emptyBtn = document.createElement('button');
+          emptyBtn.type = 'button';
+          emptyBtn.className = 'myteam-slot';
+          emptyBtn.disabled = true;
+          emptyBtn.textContent = slotLabel(r.spot);
+          emptyTd.appendChild(emptyBtn);
+        } else {
+          emptyTd.textContent = slotLabel(r.spot);
+        }
+        tr.appendChild(emptyTd);
+        cell('\u2014', 'player-col');
+        cell('\u2014');
+        cell('\u2014', 'sect-start');
+        cell('\u2014');
+        cell('\u2014');
+        cell('\u2014');
+        cell('\u2014', 'sect-start');
+        cell('\u2014');
+        table.appendChild(tr);
+        return;
       }
       // The first column is a button: the starting slot this
       // player holds (QB, RB, RB/WR, WR, TE, FLEX, D/ST, K, P),
