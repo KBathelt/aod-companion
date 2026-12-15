@@ -82,6 +82,12 @@
   .bracket-team.tbd { color: #888; font-style: italic; }
   .bracket-team .bracket-score { float: right; font-weight: bold; }
   .bracket-team.winner { font-weight: bold; background: #e6f2e6; }
+  .draft-locked {
+    margin-left: 8px; font-size: 11px; font-weight: bold; color: #1a5c2a;
+    background: #e6f2e6; border: 1px solid #1a5c2a; border-radius: 10px;
+    padding: 1px 8px; white-space: nowrap;
+  }
+  body.night .draft-locked { color: #9fd89f; background: #243824; border-color: #9fd89f; }
   body.night .bracket-team.winner { background: #243824; }
   /* Projected 2027 draft order, below the playoff bracket: the reverse
      of the current standings, worst record first. */
@@ -1227,7 +1233,52 @@ var DRAFT_SLOT_2027 = {};
 // (clicked on the team name in the grid's top row); null when none.
 var GRID_HIGHLIGHT_TEAM = null;
 
-function renderDraftOrder(teams, schedule, regularSeasonPeriods) {
+// Which teams are locked into their projected draft slot: the
+// non-playoff teams once the regular season is done, and each
+// elimination tier once every game in that round is decided.
+function lockedDraftTeams(teams, schedule, regularSeasonPeriods, currentPeriod) {
+  var locked = {};
+  if (currentPeriod <= regularSeasonPeriods) return locked;
+  var seeds = currentSeedOrder(teams, schedule, regularSeasonPeriods);
+  seeds.slice(10).forEach(function (id) { locked[id] = true; });
+  function decided(week, idA, idB) {
+    var found = null;
+    schedule.forEach(function (g) {
+      if (g.matchupPeriodId !== week) return;
+      var away = g.away && g.away.teamId;
+      var home = g.home && g.home.teamId;
+      if ((away === idA && home === idB) || (away === idB && home === idA)) found = g;
+    });
+    if (!found || (found.winner !== 'HOME' && found.winner !== 'AWAY')) return null;
+    var winner = found.winner === 'HOME' ? found.home.teamId : found.away.teamId;
+    return { winner: winner, loser: winner === idA ? idB : idA };
+  }
+  var wc1 = decided(14, seeds[6], seeds[9]);
+  var wc2 = decided(14, seeds[7], seeds[8]);
+  if (!wc1 || !wc2) return locked;
+  locked[wc1.loser] = true;
+  locked[wc2.loser] = true;
+  var qf = [
+    decided(15, seeds[0], wc2.winner),
+    decided(15, seeds[1], wc1.winner),
+    decided(15, seeds[2], seeds[5]),
+    decided(15, seeds[3], seeds[4])
+  ];
+  if (qf.some(function (r) { return !r; })) return locked;
+  qf.forEach(function (r) { locked[r.loser] = true; });
+  var sf = [
+    decided(16, qf[0].winner, qf[3].winner),
+    decided(16, qf[1].winner, qf[2].winner)
+  ];
+  if (sf.some(function (r) { return !r; })) return locked;
+  var third = decided(17, sf[0].loser, sf[1].loser);
+  if (third) { locked[third.loser] = true; locked[third.winner] = true; }
+  var champ = decided(17, sf[0].winner, sf[1].winner);
+  if (champ) { locked[champ.loser] = true; locked[champ.winner] = true; }
+  return locked;
+}
+
+function renderDraftOrder(teams, schedule, regularSeasonPeriods, currentPeriod) {
   var holder = document.getElementById('draft-order-here');
   holder.innerHTML = '';
   var order = projectedDraftOrder(teams, schedule, regularSeasonPeriods);
@@ -1242,7 +1293,7 @@ function renderDraftOrder(teams, schedule, regularSeasonPeriods) {
   note.className = 'draft-order-note';
   note.textContent = 'Non-playoff teams pick first, worst record first. Playoff teams follow in the order they are eliminated — ' +
     'Wild Card losers, then Quarterfinal losers, Semifinal losers, runner-up, and the champion picks last. ' +
-    'Teams still alive are projected by seed. The draft is a snake draft, so the order reverses in even rounds.';
+    'Teams still alive are projected by seed. 🔒 Locked means that slot can no longer move. The draft is a snake draft, so the order reverses in even rounds.';
   holder.appendChild(note);
   var table = document.createElement('table');
   table.className = 'draft-order';
@@ -1262,6 +1313,7 @@ function renderDraftOrder(teams, schedule, regularSeasonPeriods) {
   thead.appendChild(hr);
   table.appendChild(thead);
   var body = document.createElement('tbody');
+  var locked = lockedDraftTeams(teams, schedule, regularSeasonPeriods, currentPeriod);
   order.forEach(function (teamId, i) {
     var t = byId[teamId];
     var tr = document.createElement('tr');
@@ -1271,6 +1323,12 @@ function renderDraftOrder(teams, schedule, regularSeasonPeriods) {
     tr.appendChild(pickTd);
     var nameTd = document.createElement('td');
     nameTd.textContent = t.name || t.nickname || ('Team ' + t.id);
+    if (locked[teamId]) {
+      var lockSpan = document.createElement('span');
+      lockSpan.className = 'draft-locked';
+      lockSpan.textContent = '🔒 Locked';
+      nameTd.appendChild(lockSpan);
+    }
     tr.appendChild(nameTd);
     var r = (t.record && t.record.overall) || {};
     var recTd = document.createElement('td');
@@ -5634,7 +5692,7 @@ fetch(LEAGUE_URL)
     holder.style.display = '';
     document.getElementById('legend').style.display = '';
     renderBracket(teams, data.schedule || [], regularSeasonPeriods, playoffTeamCount, currentPeriod);
-    renderDraftOrder(teams, data.schedule || [], regularSeasonPeriods);
+    renderDraftOrder(teams, data.schedule || [], regularSeasonPeriods, currentPeriod);
     renderDraftGrid();
     computePosRanks(teams);
     buildTeamPicker(teams);
