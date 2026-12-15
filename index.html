@@ -80,6 +80,9 @@
   .bracket-team + .bracket-team { border-top: 1px solid #eee; }
   .bracket-team .seed { color: #888; font-size: 12px; margin-right: 6px; }
   .bracket-team.tbd { color: #888; font-style: italic; }
+  .bracket-team .bracket-score { float: right; font-weight: bold; }
+  .bracket-team.winner { font-weight: bold; background: #e6f2e6; }
+  body.night .bracket-team.winner { background: #243824; }
   /* Projected 2027 draft order, below the playoff bracket: the reverse
      of the current standings, worst record first. */
   #draft-order-here { margin-top: 22px; }
@@ -530,7 +533,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 15 — Playoff bracket advances winners</p>
+<p class="version">Version Dec 15 — Bracket scores, draft order follows playoffs</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -1028,6 +1031,23 @@ function renderBracket(teams, schedule, regularSeasonPeriods, playoffTeamCount, 
     if (!result) return null;
     return slot.kind === 'Winner' ? result.winnerId : result.loserId;
   }
+  function gameScore(gameId, teamId) {
+    var game = gameById[gameId];
+    var topId = slotTeamId(game.top);
+    var bottomId = slotTeamId(game.bottom);
+    if (topId == null || bottomId == null) return null;
+    var found = null;
+    schedule.forEach(function (g) {
+      if (g.matchupPeriodId !== gameWeek[gameId]) return;
+      var away = g.away && g.away.teamId;
+      var home = g.home && g.home.teamId;
+      if ((away === topId && home === bottomId) ||
+          (away === bottomId && home === topId)) found = g;
+    });
+    if (!found) return null;
+    var side = found.home.teamId === teamId ? found.home : found.away;
+    return side.totalPoints;
+  }
   function gameResult(gameId) {
     var game = gameById[gameId];
     var topId = slotTeamId(game.top);
@@ -1045,7 +1065,7 @@ function renderBracket(teams, schedule, regularSeasonPeriods, playoffTeamCount, 
     var winnerId = found.winner === 'HOME' ? found.home.teamId : found.away.teamId;
     return { winnerId: winnerId, loserId: winnerId === topId ? bottomId : topId };
   }
-  function slotEl(slot) {
+  function slotEl(slot, gameId) {
     var div = document.createElement('div');
     div.className = 'bracket-team';
     var teamId = slotTeamId(slot);
@@ -1060,6 +1080,15 @@ function renderBracket(teams, schedule, regularSeasonPeriods, playoffTeamCount, 
       var t = byId[teamId];
       div.appendChild(document.createTextNode(
         t ? (t.name || t.nickname || ('Team ' + teamId)) : ('Team ' + teamId)));
+      var score = gameId ? gameScore(gameId, teamId) : null;
+      if (score != null && score > 0) {
+        var scoreSpan = document.createElement('span');
+        scoreSpan.className = 'bracket-score';
+        scoreSpan.textContent = score.toFixed(1);
+        div.appendChild(scoreSpan);
+        var result = gameResult(gameId);
+        if (result && result.winnerId === teamId) div.className += ' winner';
+      }
     } else {
       div.className += ' tbd';
       div.textContent = slot.kind + ' of ' + slot.from;
@@ -1075,8 +1104,8 @@ function renderBracket(teams, schedule, regularSeasonPeriods, playoffTeamCount, 
       lab.textContent = game.label;
       box.appendChild(lab);
     }
-    box.appendChild(slotEl(game.top));
-    box.appendChild(slotEl(game.bottom));
+    box.appendChild(slotEl(game.top, game.id));
+    box.appendChild(slotEl(game.bottom, game.id));
     return box;
   }
   var title = document.createElement('h2');
@@ -1119,7 +1148,75 @@ function renderBracket(teams, schedule, regularSeasonPeriods, playoffTeamCount, 
 // Draft Capital table.
 function projectedDraftOrder(teams, schedule, regularSeasonPeriods) {
   var seeds = currentSeedOrder(teams, schedule, regularSeasonPeriods);
-  return seeds.slice().reverse();
+  // Once the playoffs start, the order follows playoff finish:
+  // non-playoff teams first (worst record first), then teams in the
+  // order they are eliminated — Wild Card losers, Quarterfinal
+  // losers, Semifinal losers (3rd-place game decides), runner-up,
+  // champion last. Within a round, the worse seed picks first.
+  // Teams still alive are projected into the next tier they can reach.
+  function playoffGame(week, idA, idB) {
+    var found = null;
+    schedule.forEach(function (g) {
+      if (g.matchupPeriodId !== week) return;
+      var away = g.away && g.away.teamId;
+      var home = g.home && g.home.teamId;
+      if ((away === idA && home === idB) || (away === idB && home === idA)) found = g;
+    });
+    return found;
+  }
+  function winnerLoser(week, idA, idB) {
+    var g = playoffGame(week, idA, idB);
+    if (!g || (g.winner !== 'HOME' && g.winner !== 'AWAY')) return null;
+    var winner = g.winner === 'HOME' ? g.home.teamId : g.away.teamId;
+    return { winner: winner, loser: winner === idA ? idB : idA };
+  }
+  var seedOf = {};
+  seeds.forEach(function (id, i) { seedOf[id] = i + 1; });
+  function byWorseSeed(ids) {
+    return ids.slice().sort(function (a, b) { return seedOf[b] - seedOf[a]; });
+  }
+  var nonPlayoff = byWorseSeed(seeds.slice(10));
+  var wc1 = winnerLoser(14, seeds[6], seeds[9]); // 7 vs 10
+  var wc2 = winnerLoser(14, seeds[7], seeds[8]); // 8 vs 9
+  if (!wc1 && !wc2) return seeds.slice().reverse();
+  var wcLosers = [];
+  var qfTeams = seeds.slice(0, 6);
+  [wc1, wc2].forEach(function (r, i) {
+    if (r) { wcLosers.push(r.loser); qfTeams.push(r.winner); }
+    else { qfTeams.push(seeds[6 + i]); qfTeams.push(seeds[9 - i]); }
+  });
+  // Quarterfinal pairings: 1 vs WC2 winner, 2 vs WC1 winner, 3 vs 6, 4 vs 5.
+  var qfPairs = [
+    [seeds[0], wc2 ? wc2.winner : seeds[7]],
+    [seeds[1], wc1 ? wc1.winner : seeds[6]],
+    [seeds[2], seeds[5]],
+    [seeds[3], seeds[4]]
+  ];
+  var qfLosers = [], sfTeams = [];
+  qfPairs.forEach(function (pair) {
+    var r = winnerLoser(15, pair[0], pair[1]);
+    if (r) { qfLosers.push(r.loser); sfTeams.push(r.winner); }
+    else sfTeams.push(pair[0], pair[1]);
+  });
+  var order = nonPlayoff.concat(byWorseSeed(wcLosers));
+  if (!qfLosers.length) {
+    // No quarterfinal decided yet: alive teams projected by seed.
+    return order.concat(byWorseSeed(qfTeams));
+  }
+  order = order.concat(byWorseSeed(qfLosers));
+  // Semifinals: QF1 winner vs QF4 winner, QF2 winner vs QF3 winner.
+  var sfWinners = [], sfLosers = [];
+  if (sfTeams.length === 4) {
+    [[sfTeams[0], sfTeams[3]], [sfTeams[1], sfTeams[2]]].forEach(function (pair) {
+      var r = winnerLoser(16, pair[0], pair[1]);
+      if (r) { sfWinners.push(r.winner); sfLosers.push(r.loser); }
+    });
+  }
+  if (sfLosers.length < 2) return order.concat(byWorseSeed(sfTeams));
+  var third = winnerLoser(17, sfLosers[0], sfLosers[1]);
+  order = order.concat(third ? [third.loser, third.winner] : byWorseSeed(sfLosers));
+  var champ = winnerLoser(17, sfWinners[0], sfWinners[1]);
+  return order.concat(champ ? [champ.loser, champ.winner] : byWorseSeed(sfWinners));
 }
 
 // The 2027 draft slot for each team (1-14), from the projected draft
@@ -1143,9 +1240,9 @@ function renderDraftOrder(teams, schedule, regularSeasonPeriods) {
   holder.appendChild(title);
   var note = document.createElement('p');
   note.className = 'draft-order-note';
-  note.textContent = 'Projected from the standings as they stand now — the team with the worst record picks first and the best record picks last. ' +
-    'It will change as Week 13 finishes and the playoffs play out; the final order comes from the final 2026 standings. ' +
-    'The draft is a snake draft, so the order reverses in even rounds.';
+  note.textContent = 'Non-playoff teams pick first, worst record first. Playoff teams follow in the order they are eliminated — ' +
+    'Wild Card losers, then Quarterfinal losers, Semifinal losers, runner-up, and the champion picks last. ' +
+    'Teams still alive are projected by seed. The draft is a snake draft, so the order reverses in even rounds.';
   holder.appendChild(note);
   var table = document.createElement('table');
   table.className = 'draft-order';
