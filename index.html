@@ -530,7 +530,7 @@
   <div id="draft-board-here"></div>
 </div>
 
-<p class="version">Version Dec 10 — Empty slots stay visible, same-size slot buttons</p>
+<p class="version">Version Dec 15 — Playoff bracket advances winners</p>
 
 <script>
 // Day / Night: the switch in the ribbon. The choice is saved in
@@ -666,10 +666,21 @@ function computePlayoffOdds(teams, schedule, currentPeriod, playoffTeamCount, re
   for (i = 0; i < n; i++) total *= 2;
   var baseWins = {}, basePF = {}, divOf = {};
   teams.forEach(function (t) {
-    var r = (t.record && t.record.overall) || {};
-    baseWins[t.id] = r.wins || 0;
-    basePF[t.id] = r.pointsFor || 0;
+    baseWins[t.id] = 0;
+    basePF[t.id] = 0;
     divOf[t.id] = t.divisionId;
+  });
+  // Wins and points from regular-season games only, so playoff results
+  // never move the seeds after the bracket is set.
+  schedule.forEach(function (g) {
+    if (g.matchupPeriodId > regularSeasonPeriods) return;
+    var away = g.away && g.away.teamId;
+    var home = g.home && g.home.teamId;
+    if (away == null || home == null) return;
+    if (basePF[away] != null) basePF[away] += g.away.totalPoints || 0;
+    if (basePF[home] != null) basePF[home] += g.home.totalPoints || 0;
+    if (g.winner === 'HOME' && baseWins[home] != null) baseWins[home]++;
+    else if (g.winner === 'AWAY' && baseWins[away] != null) baseWins[away]++;
   });
   // Seed a list of team ids that are tied on wins. The tiebreaker
   // works one team at a time: a step only pulls out the team (or
@@ -867,10 +878,21 @@ function currentSeedOrder(teams, schedule, regularSeasonPeriods) {
   });
   var baseWins = {}, basePF = {}, divOf = {};
   teams.forEach(function (t) {
-    var r = (t.record && t.record.overall) || {};
-    baseWins[t.id] = r.wins || 0;
-    basePF[t.id] = r.pointsFor || 0;
+    baseWins[t.id] = 0;
+    basePF[t.id] = 0;
     divOf[t.id] = t.divisionId;
+  });
+  // Wins and points from regular-season games only, so playoff results
+  // never move the seeds after the bracket is set.
+  schedule.forEach(function (g) {
+    if (g.matchupPeriodId > regularSeasonPeriods) return;
+    var away = g.away && g.away.teamId;
+    var home = g.home && g.home.teamId;
+    if (away == null || home == null) return;
+    if (basePF[away] != null) basePF[away] += g.away.totalPoints || 0;
+    if (basePF[home] != null) basePF[home] += g.home.totalPoints || 0;
+    if (g.winner === 'HOME' && baseWins[home] != null) baseWins[home]++;
+    else if (g.winner === 'AWAY' && baseWins[away] != null) baseWins[away]++;
   });
   // Seed a list of team ids that are tied on wins. The tiebreaker
   // works one team at a time: a step only pulls out the team (or
@@ -991,15 +1013,53 @@ function renderBracket(teams, schedule, regularSeasonPeriods, playoffTeamCount, 
       { id: 'THIRD', label: '3rd Place', top: { from: 'SF1', kind: 'Loser' }, bottom: { from: 'SF2', kind: 'Loser' } }
     ] }
   ];
+  // Actual results: each bracket game maps to an ESPN playoff matchup
+  // in its week, matched by the two teams in it. Winners and losers
+  // then fill the next round's slots.
+  var gameWeek = { WC1: 14, WC2: 14, QF1: 15, QF2: 15, QF3: 15, QF4: 15,
+    SF1: 16, SF2: 16, CH: 17, THIRD: 17 };
+  var gameById = {};
+  rounds.forEach(function (round) {
+    round.games.forEach(function (g) { gameById[g.id] = g; });
+  });
+  function slotTeamId(slot) {
+    if (slot.seed != null) return seeds[slot.seed - 1];
+    var result = gameResult(slot.from);
+    if (!result) return null;
+    return slot.kind === 'Winner' ? result.winnerId : result.loserId;
+  }
+  function gameResult(gameId) {
+    var game = gameById[gameId];
+    var topId = slotTeamId(game.top);
+    var bottomId = slotTeamId(game.bottom);
+    if (topId == null || bottomId == null) return null;
+    var found = null;
+    schedule.forEach(function (g) {
+      if (g.matchupPeriodId !== gameWeek[gameId]) return;
+      var away = g.away && g.away.teamId;
+      var home = g.home && g.home.teamId;
+      if ((away === topId && home === bottomId) ||
+          (away === bottomId && home === topId)) found = g;
+    });
+    if (!found || (found.winner !== 'HOME' && found.winner !== 'AWAY')) return null;
+    var winnerId = found.winner === 'HOME' ? found.home.teamId : found.away.teamId;
+    return { winnerId: winnerId, loserId: winnerId === topId ? bottomId : topId };
+  }
   function slotEl(slot) {
     var div = document.createElement('div');
     div.className = 'bracket-team';
-    if (slot.seed != null) {
-      var seedSpan = document.createElement('span');
-      seedSpan.className = 'seed';
-      seedSpan.textContent = slot.seed;
-      div.appendChild(seedSpan);
-      div.appendChild(document.createTextNode(nameOf(slot.seed) || ('Seed ' + slot.seed)));
+    var teamId = slotTeamId(slot);
+    if (teamId != null) {
+      var seed = seeds.indexOf(teamId) + 1;
+      if (seed > 0) {
+        var seedSpan = document.createElement('span');
+        seedSpan.className = 'seed';
+        seedSpan.textContent = seed;
+        div.appendChild(seedSpan);
+      }
+      var t = byId[teamId];
+      div.appendChild(document.createTextNode(
+        t ? (t.name || t.nickname || ('Team ' + teamId)) : ('Team ' + teamId)));
     } else {
       div.className += ' tbd';
       div.textContent = slot.kind + ' of ' + slot.from;
